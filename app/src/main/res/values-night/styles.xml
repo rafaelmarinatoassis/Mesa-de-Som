@@ -1,0 +1,16 @@
+<resources>
+    <style name="Theme.MesaDeSom" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/mesa_start_background</item>
+        <item name="android:statusBarColor">@color/mesa_start_background</item>
+        <item name="android:navigationBarColor">@color/mesa_start_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.MesaDeSom.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/mesa_start_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.MesaDeSom</item>
+        <item name="android:statusBarColor">@color/mesa_start_background</item>
+        <item name="android:navigationBarColor">@color/mesa_start_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

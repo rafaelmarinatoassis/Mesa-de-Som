@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.marinato.mesadesom"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.3"
+        versionCode = 7
+        versionName = "0.3.4"
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true }
@@ -28,6 +28,8 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     implementation(libs.androidx.core)
+    implementation(libs.androidx.splashscreen)
+    implementation(libs.compose.animation)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.lifecycle)
     implementation(libs.androidx.viewmodel)

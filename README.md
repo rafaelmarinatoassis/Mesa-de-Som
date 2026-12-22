@@ -16,7 +16,7 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.3 (prévia)
+## Estado da versão 0.3.4 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
@@ -45,3 +45,7 @@ Por padrão, as releases são criadas como rascunho de pré-lançamento para rev
 ## Identidade visual
 
 A marca oficial é o monograma M multicolorido sobre branco, com dois faders. Consulte [branding/](branding/) para o SVG editável e as diretrizes. A interface permanece discreta, Material 3, com tema claro/escuro/sistema e cores dinâmicas opcionais. O Mesa de Som é um projeto independente, sem afiliação ao Google ou à Apple.
+
+## Abertura animada
+
+A inicialização normal a frio utiliza a SplashScreen do Android e uma transição vetorial em Compose de aproximadamente 1,5 segundo na escala de animação padrão. O M se forma com as duas metades e os faders deslizam; nome e slogan surgem suavemente. O tema acompanha a interface. Sem som, rede, GIF ou vídeo. Não repete a animação personalizada ao retomar, girar a tela ou receber um compartilhamento. A escala de animações do Android é respeitada; quando desativadas, a abertura é omitida. Não espera operações de rede ou um temporizador de carregamento adicional.

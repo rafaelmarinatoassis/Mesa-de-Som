@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import br.com.marinato.mesadesom.ui.MesaStartup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,15 +19,19 @@ import br.com.marinato.mesadesom.ui.MesaViewModel
 
 class MainActivity : ComponentActivity() {
     private lateinit var vm: MesaViewModel
+    companion object { private val started = java.util.concurrent.atomic.AtomicBoolean(false) }
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        val firstLaunch = started.compareAndSet(false, true)
+        val playIntro = firstLaunch && savedInstanceState == null && (intent.action == Intent.ACTION_MAIN || intent.action == null)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         vm = ViewModelProvider(this)[MesaViewModel::class.java]
         if (savedInstanceState == null) handleShare(intent)
         setContent {
             val preferences by vm.preferences.collectAsStateWithLifecycle()
-            MesaTheme(preferences) { MesaScreen(vm) }
+            MesaTheme(preferences) { MesaStartup(playIntro) { MesaScreen(vm) } }
         }
     }
     override fun onNewIntent(intent: Intent) {

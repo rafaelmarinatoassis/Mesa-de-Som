@@ -19,3 +19,7 @@ O SVG é o arquivo mestre editável. Mantenha as proporções, os cantos arredon
 A paleta da marca é destinada ao logotipo, ícone e materiais de divulgação. A interface do aplicativo continua minimalista, com Material 3, tema do sistema e hierarquia visual clara. Não aplicar todas as cores da marca aos controles da UI.
 
 O projeto é independente, sem afiliação, patrocínio ou endosso do Google ou da Apple. Evite elementos que sugiram vínculo institucional.
+
+## Movimento da marca
+
+Na abertura normal a frio, as metades do M entram pelos lados, os faders deslizam verticalmente com leve retorno e o nome e slogan aparecem. O desenho final coincide com o SVG oficial. A transição dura cerca de 1,5 segundo na escala padrão do sistema, sem som, e respeita a preferência de reduzir/desativar animações. Não deve ser repetida na retomada da atividade.

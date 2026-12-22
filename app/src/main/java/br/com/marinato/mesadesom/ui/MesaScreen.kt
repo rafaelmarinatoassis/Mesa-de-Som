@@ -416,6 +416,6 @@ private enum class Page(val title: String, val icon: ImageVector) {
         }
         TextButton(onClick = { update(UiPreferences()); advanced = false }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar preferências padrão") }
         }
-        Text("Mesa de Som · 0.3.2", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Mesa de Som · 0.3.3", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

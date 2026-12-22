@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="title">
+  <title id="title">Mesa de Som</title>
+  <rect x="10" y="10" width="100" height="100" rx="24" fill="#FFFFFF"/>
+  <path fill="#4285F4" d="M24 88V32Q24 25 31 25H40L60 55V79L44 55V95H31Q24 95 24 88Z"/>
+  <path fill="#34A853" d="M60 55L80 25H89Q96 25 96 32V88Q96 95 89 95H76V55L60 79Z"/>
+  <path fill="#FBBC05" d="M25 43H43Q48 43 48 48V52Q48 57 43 57H25Q20 57 20 52V48Q20 43 25 43Z"/>
+  <path fill="#EA4335" d="M77 69H95Q100 69 100 74V78Q100 83 95 83H77Q72 83 72 78V74Q72 69 77 69Z" stroke="#FFFFFF" stroke-width="2"/>
+</svg>

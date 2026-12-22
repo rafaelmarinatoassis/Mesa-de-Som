@@ -1,5 +1,7 @@
 # Mesa de Som
 
+<img src="branding/logo.svg" alt="Monograma M do Mesa de Som" width="112" />
+
 Mesa de áudio Android, nativa, offline e sem anúncios. Interface em português brasileiro. O som certo, na hora certa.
 
 ## Compilação
@@ -14,7 +16,7 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.2 (prévia)
+## Estado da versão 0.3.3 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
@@ -39,3 +41,7 @@ Por padrão, as releases são criadas como rascunho de pré-lançamento para rev
 - Formato, qualidade, fades, loop, volume individual e preferências detalhadas ficam recolhidos em opções avançadas. O usuário mantém controle explícito do trecho e de música versus efeito; não classificamos automaticamente sons por duração, para evitar interrupções inesperadas durante eventos.
 - Nenhuma configuração de rede, conta ou atualização manual para o mecanismo de download. Não ler a área de transferência automaticamente: o botão Colar é acionado pelo usuário.
 - Preservar personalizações existentes; restaurar padrões somente por ação explícita e sem apagar painéis ou áudios.
+
+## Identidade visual
+
+A marca oficial é o monograma M multicolorido sobre branco, com dois faders. Consulte [branding/](branding/) para o SVG editável e as diretrizes. A interface permanece discreta, Material 3, com tema claro/escuro/sistema e cores dinâmicas opcionais. O Mesa de Som é um projeto independente, sem afiliação ao Google ou à Apple.

@@ -16,6 +16,7 @@ data class DownloadUi(val running: Boolean = false, val index: Int = 0, val tota
 class AudioDownloader(private val context: Context) {
     private val mutex = Mutex()
     private var initialized = false
+    private val updatePrefs = context.getSharedPreferences("download_engine_update", Context.MODE_PRIVATE)
     private fun prepare() {
         if (!initialized) {
             YoutubeDL.init(context.applicationContext)
@@ -24,11 +25,29 @@ class AudioDownloader(private val context: Context) {
         }
     }
 
-    suspend fun update() = mutex.withLock {
-        runInterruptible(Dispatchers.IO) {
-            prepare()
-            YoutubeDL.updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.STABLE)
-            Unit
+    // Check only on demand; never initialize or update during offline playback.
+    suspend fun updateIfNeeded(onChecking: () -> Unit): Boolean = mutex.withLock {
+        val now = System.currentTimeMillis()
+        if (!EngineUpdatePolicy.shouldCheck(now,
+                updatePrefs.getLong("last_success", 0L),
+                updatePrefs.getLong("last_attempt", 0L))) return@withLock true
+        onChecking()
+        updatePrefs.edit().putLong("last_attempt", now).apply()
+        try {
+            runInterruptible(Dispatchers.IO) {
+                prepare()
+                val result = YoutubeDL.updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.STABLE)
+                checkNotNull(result) { "Não foi possível verificar a versão" }
+            }
+            updatePrefs.edit().putLong("last_success", System.currentTimeMillis()).apply()
+            true
+        } catch (e: CancellationException) {
+            // A canceled check is not a successful check.
+            updatePrefs.edit().remove("last_attempt").apply()
+            throw e
+        } catch (_: Exception) {
+            // A network/update failure must not prevent an attempt with the local engine.
+            false
         }
     }
 
@@ -59,7 +78,7 @@ class AudioDownloader(private val context: Context) {
                     onProgress(if (converting || !percent.isFinite() || percent < 0f) null else (percent/100f).coerceIn(0f,1f), if (converting) "Convertendo áudio…" else "Baixando áudio…")
                 }
                 folder.listFiles()?.firstOrNull { it.isFile && it.extension.equals(format.extension,true) && it.length() > 0 }
-                    ?: error("O mecanismo não gerou um arquivo de áudio. Confira o link ou atualize o mecanismo.")
+                    ?: error("O mecanismo não gerou um arquivo de áudio. Confira o link e tente novamente.")
             }
             consume(file, file.name)
         } finally {

@@ -44,6 +44,10 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
             var failures = 0
             var lastError = ""
             try {
+                val updateOk = downloader.updateIfNeeded {
+                    _download.value = DownloadUi(true, 1, links.size, null, "Verificando atualização do mecanismo…")
+                }
+                if (!updateOk) _message.tryEmit("Não foi possível verificar a atualização. Tentando com o mecanismo instalado.")
                 for ((i, link) in links.withIndex()) {
                     _download.value = DownloadUi(true, i+1, links.size, null, "Preparando áudio…")
                     try {
@@ -66,21 +70,6 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun cancelDownloads() { downloadJob?.cancel() }
-    fun updateDownloadEngine() {
-        if (_busy.value || _locked.value) return
-        _busy.value = true
-        _download.value = DownloadUi(running = true, message = "Atualizando mecanismo…")
-        downloadJob = viewModelScope.launch {
-            try {
-                downloader.update()
-                _download.value = DownloadUi(message = "Mecanismo atualizado ou já na versão mais recente.")
-            } catch (e: CancellationException) {
-                _download.value = DownloadUi(message = "Atualização cancelada.")
-                throw e
-            } catch (e: Exception) { _download.value = DownloadUi(message = "Não foi possível atualizar: ${e.message.orEmpty().take(400)}") }
-            finally { _busy.value = false }
-        }
-    }
     private val prefs = app.getSharedPreferences("mesa", 0)
     private val _message = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _message.asSharedFlow()

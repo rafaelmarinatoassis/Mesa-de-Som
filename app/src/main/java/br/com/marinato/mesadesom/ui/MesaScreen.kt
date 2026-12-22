@@ -410,6 +410,6 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Feedback tátil", Modifier.weight(1f)); Switch(prefs.haptic, { update(prefs.copy(haptic = it)) }) }
             }
         }
-        Text("Mesa de Som · 0.3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Mesa de Som · 0.3.1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -14,7 +14,7 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.0 (prévia)
+## Estado da versão 0.3.1 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
@@ -24,7 +24,7 @@ Pendentes: pinça para zoom, arraste livre entre múltiplas posições, grupos c
 
 ## Importação por link (experimental)
 
-Na mesa, toque em Importar > Por link. Cole um ou mais links de vídeos autorizados do YouTube e escolha MP3, M4A ou Opus. O mecanismo local usa yt-dlp e FFmpeg; o arquivo convertido é copiado para a biblioteca e para o painel ativo. Links compartilhados pelo YouTube abrem a mesma tela. Áudios compartilhados por outros apps podem ser importados. Não há servidor nem conta. O processamento é sequencial, com progresso e cancelamento; não há fila persistente ou serviço em segundo plano. Vídeos privados, restritos ou não autorizados não são suportados. Mudanças da plataforma podem impedir downloads. Use somente conteúdo cujo download seja permitido pela plataforma e pelo titular. Consulte [avisos de terceiros](docs/THIRD_PARTY.md) antes de redistribuir APKs.
+Na mesa, toque em Importar > Por link. Cole um ou mais links de vídeos autorizados do YouTube e escolha MP3, M4A ou Opus. O mecanismo local usa yt-dlp e FFmpeg. Desde 0.3.1, ao iniciar um lote de downloads, o aplicativo verifica automaticamente o canal estável do yt-dlp se a última verificação bem-sucedida ocorreu há pelo menos 24 horas. Se a consulta falhar, tenta baixar com o mecanismo local e só volta a verificar após uma hora, em outro lote. Não há consultas ao abrir o aplicativo, durante reprodução offline ou tarefas de atualização em segundo plano; não atualiza FFmpeg nem o APK automaticamente. O mecanismo de atualização é o fornecido pela biblioteca upstream; não há verificação criptográfica independente adicionada pelo Mesa de Som. O download é opcional e destinado a material autorizado. Após a conversão, o arquivo convertido é copiado para a biblioteca e para o painel ativo. Links compartilhados pelo YouTube abrem a mesma tela. Áudios compartilhados por outros apps podem ser importados. Não há servidor nem conta. O processamento é sequencial, com progresso e cancelamento; não há fila persistente ou serviço em segundo plano. Vídeos privados, restritos ou não autorizados não são suportados. Mudanças da plataforma podem impedir downloads. Use somente conteúdo cujo download seja permitido pela plataforma e pelo titular. Consulte [avisos de terceiros](docs/THIRD_PARTY.md) antes de redistribuir APKs.
 
 ## Releases automáticas
 

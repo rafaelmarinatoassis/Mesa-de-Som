@@ -57,7 +57,7 @@ import br.com.marinato.mesadesom.download.*
                 TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Voltar à mesa") }
             } else {
                 Button(onClick = { vm.downloadLinks(text, format, quality) }, enabled = canStart && authorized && count > 0, modifier = Modifier.fillMaxWidth()) { Text("Baixar e importar") }
-                TextButton(onClick = vm::updateDownloadEngine, enabled = canStart, modifier = Modifier.fillMaxWidth()) { Text("Atualizar mecanismo de download") }
+                Text("O mecanismo de download verifica atualizações automaticamente.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("O áudio ficará disponível offline. Mantenha o aplicativo aberto durante o download.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

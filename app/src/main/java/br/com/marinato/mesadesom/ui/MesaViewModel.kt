@@ -1,0 +1,89 @@
+package br.com.marinato.mesadesom.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import br.com.marinato.mesadesom.audio.AudioEngine
+import br.com.marinato.mesadesom.audio.PlaybackRules
+import br.com.marinato.mesadesom.audio.WaveformReader
+import br.com.marinato.mesadesom.data.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+class MesaViewModel(app: Application) : AndroidViewModel(app) {
+    private val db = Room.databaseBuilder(app, SoundDatabase::class.java, "mesa_de_som.db").build()
+    private val repository = AudioRepository(app, db)
+    private val waveforms = WaveformReader(app)
+    private val prefs = app.getSharedPreferences("mesa", 0)
+    private val _message = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages = _message.asSharedFlow()
+    val engine = AudioEngine(app) { _message.tryEmit(it) }
+    val boards = repository.dao.boards().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _active = MutableStateFlow<String?>(prefs.getString("board", null))
+    val active = _active.asStateFlow()
+    val pads = combine(repository.dao.pads(), active) { all, id -> all.filter { it.pad.boardId == id } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val assets = repository.dao.assets().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _busy = MutableStateFlow(false)
+    val busy = _busy.asStateFlow()
+    private val _locked = MutableStateFlow(false)
+    val locked = _locked.asStateFlow()
+    init {
+        engine.setMaster(prefs.getFloat("master", .8f))
+        viewModelScope.launch {
+            val first = repository.dao.firstBoard() ?: Board(name = "Minha mesa").also { repository.dao.addBoard(it) }
+            val available = repository.dao.boards().first()
+            if (available.none { it.id == _active.value }) select(first.id)
+        }
+    }
+    fun select(id: String) { engine.stopAll(); _active.value = id; prefs.edit().putString("board", id).apply() }
+    fun setMaster(value: Float) { engine.setMaster(value); prefs.edit().putFloat("master", value).apply() }
+    fun toggleLock() { _locked.value = !_locked.value }
+    fun createBoard(name: String) = viewModelScope.launch {
+        if (name.isNotBlank()) { val board = Board(name = name.trim().take(80)); repository.dao.addBoard(board); select(board.id) }
+    }
+    fun renameBoard(board: Board, name: String) = viewModelScope.launch {
+        if (name.isNotBlank()) repository.dao.updateBoard(board.copy(name = name.trim().take(80)))
+    }
+    fun deleteBoard(board: Board) = viewModelScope.launch {
+        if (_busy.value) return@launch
+        engine.stopAll(); repository.dao.deleteBoard(board)
+        val next = repository.dao.firstBoard() ?: Board(name = "Minha mesa").also { repository.dao.addBoard(it) }
+        select(next.id)
+    }
+    fun importFiles(uris: List<Uri>) {
+        val board = active.value ?: return
+        if (_busy.value || uris.isEmpty()) return
+        _busy.value = true
+        viewModelScope.launch {
+            var success = 0
+            try {
+                for (uri in uris.distinct()) {
+                    try { repository.importAudio(uri, board); success++ }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { _message.emit("Um áudio não pôde ser importado: ${e.message ?: "arquivo inválido"}") }
+                }
+                _message.emit("$success de ${uris.distinct().size} áudios importados")
+            } finally { _busy.value = false }
+        }
+    }
+    suspend fun waveform(asset: AudioAsset) = waveforms.read(repository.file(asset), asset.sha256, asset.durationMs)
+    fun toggle(item: PadWithAsset) = engine.toggle(item, repository.file(item.asset))
+    fun preview(item: PadWithAsset) { engine.stopAll(); engine.play(item, repository.file(item.asset)) }
+    fun save(pad: SoundPad, duration: Long) {
+        if (!PlaybackRules.validClip(pad.startMs, pad.endMs, duration) || pad.name.isBlank()) { _message.tryEmit("Confira o nome e os limites do trecho"); return }
+        engine.stop(pad.id); viewModelScope.launch { repository.dao.updatePad(pad) }
+    }
+    fun duplicate(pad: SoundPad) = viewModelScope.launch { repository.dao.addPad(pad.copy(id = newId(), name = "${pad.name} (cópia)", sortOrder = System.currentTimeMillis())) }
+    fun addExisting(asset: AudioAsset) = viewModelScope.launch {
+        val board = active.value ?: return@launch
+        repository.dao.addPad(SoundPad(boardId = board, assetId = asset.id, name = asset.name.substringBeforeLast('.'), endMs = asset.durationMs))
+    }
+    fun remove(pad: SoundPad) = viewModelScope.launch { engine.stop(pad.id); repository.dao.deletePad(pad) }
+    fun removeAsset(asset: AudioAsset) = viewModelScope.launch {
+        if (!repository.removeUnused(asset)) _message.emit("O áudio ainda está em uso por um botão")
+    }
+    override fun onCleared() { engine.close(); db.close(); super.onCleared() }
+}

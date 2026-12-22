@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import androidx.room.withTransaction
 import br.com.marinato.mesadesom.audio.AudioEngine
 import br.com.marinato.mesadesom.audio.PlaybackRules
 import br.com.marinato.mesadesom.audio.WaveformReader
@@ -30,6 +31,28 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
     val busy = _busy.asStateFlow()
     private val _locked = MutableStateFlow(false)
     val locked = _locked.asStateFlow()
+    private val _preferences = MutableStateFlow(UiPreferences(prefs.getString("theme", "system") ?: "system", prefs.getBoolean("dynamic", false), prefs.getInt("columns", 0), prefs.getBoolean("haptic", true)))
+    val preferences = _preferences.asStateFlow()
+    fun updatePreferences(value: UiPreferences) {
+        _preferences.value = value
+        prefs.edit().putString("theme", value.theme).putBoolean("dynamic", value.dynamic).putInt("columns", value.columns).putBoolean("haptic", value.haptic).apply()
+    }
+    fun move(id: String, delta: Int) = viewModelScope.launch {
+        val current = repository.dao.orderedPads(active.value ?: return@launch).toMutableList()
+        val from = current.indexOfFirst { it.id == id }
+        val to = from + delta
+        if (from < 0 || to !in current.indices) return@launch
+        val item = current.removeAt(from)
+        current.add(to, item)
+        db.withTransaction { current.forEachIndexed { i, pad -> repository.dao.setOrder(pad.id, i.toLong()) } }
+    }
+    fun removeWithUndo(pad: SoundPad, onRemoved: suspend () -> Boolean) = viewModelScope.launch {
+        engine.stop(pad.id)
+        repository.dao.deletePad(pad)
+        if (onRemoved()) {
+            try { repository.dao.addPad(pad) } catch (_: Exception) { _message.emit("Não foi possível restaurar o botão") }
+        }
+    }
     init {
         engine.setMaster(prefs.getFloat("master", .8f))
         viewModelScope.launch {

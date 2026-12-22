@@ -1,47 +1,40 @@
 package br.com.marinato.mesadesom.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import kotlinx.coroutines.CancellationException
-import kotlin.math.roundToLong
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.marinato.mesadesom.data.*
 import br.com.marinato.mesadesom.audio.AudioEngine
-import br.com.marinato.mesadesom.audio.PlaybackRules
+import kotlinx.coroutines.launch
 import java.util.Locale
 
-fun timeLabel(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d.%03d", ms / 60000, (ms / 1000) % 60, ms % 1000)
-private fun parseTime(raw: String): Long? {
-    val parts = raw.trim().replace(',', '.').split(':')
-    if (parts.size !in 1..2) return null
-    val seconds = parts.last().toDoubleOrNull() ?: return null
-    val minutes = if (parts.size == 2) parts[0].toLongOrNull() ?: return null else 0L
-    val total = minutes * 60000.0 + seconds * 1000.0
-    return if (total.isFinite() && total >= 0 && total <= Long.MAX_VALUE.toDouble() && minutes >= 0 && seconds >= 0 && (parts.size == 1 || seconds < 60)) total.roundToLong() else null
+internal fun timeLabel(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d.%03d", ms / 60000, (ms / 1000) % 60, ms % 1000)
+internal fun shortTime(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d", ms / 60000, (ms / 1000) % 60)
+
+private enum class Page(val title: String, val icon: ImageVector) {
+    MESA("Mesa", Icons.Default.Home), LIBRARY("Biblioteca", Icons.Default.List), BOARDS("Painéis", Icons.Default.List)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,201 +47,324 @@ private fun parseTime(raw: String): Long? {
     val master by vm.engine.master.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val locked by vm.locked.collectAsStateWithLifecycle()
+    val preferences by vm.preferences.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
     val snackbar = remember { SnackbarHostState() }
-    var menu by remember { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(Page.MESA) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    var mixer by rememberSaveable { mutableStateOf(false) }
+    var chooseBoard by rememberSaveable { mutableStateOf(false) }
     var boardDialog by remember { mutableStateOf(false) }
-    var rename by remember { mutableStateOf(false) }
-    var deleteBoard by remember { mutableStateOf(false) }
-    var library by remember { mutableStateOf(false) }
-    var editor by remember { mutableStateOf<PadWithAsset?>(null) }
+    var renameBoard by remember { mutableStateOf<Board?>(null) }
+    var deleteBoard by remember { mutableStateOf<Board?>(null) }
+    var deleteAsset by remember { mutableStateOf<AudioAsset?>(null) }
+    var contextPad by remember { mutableStateOf<PadWithAsset?>(null) }
+    var editId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = boards.firstOrNull { it.id == active }
+    val editor = pads.firstOrNull { it.pad.id == editId }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.importFiles(it) }
+    val importFiles: () -> Unit = { picker.launch(arrayOf("audio/*")) }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    Scaffold(modifier = Modifier.safeDrawingPadding(), snackbarHost = { SnackbarHost(snackbar) }, topBar = {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("MESA DE SOM", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("O som certo, na hora certa.", style = MaterialTheme.typography.titleMedium)
-                }
-                TextButton(onClick = vm::toggleLock) { Text(if (locked) "Desbloquear" else "Apresentação") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    OutlinedButton(onClick = { menu = true }, enabled = !locked && !busy, modifier = Modifier.fillMaxWidth()) {
-                        Text(selected?.name ?: "Carregando…", maxLines = 1, overflow = TextOverflow.Ellipsis); Spacer(Modifier.width(6.dp)); Text("▾")
+    fun navigate(next: Page) { page = next; query = ""; searching = false; arranging = false }
+    fun trigger(item: PadWithAsset) {
+        if (preferences.haptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        vm.toggle(item)
+    }
+    fun deletePad(pad: SoundPad) {
+        vm.removeWithUndo(pad) {
+            snackbar.showSnackbar("Botão excluído", actionLabel = "Desfazer", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+        }
+    }
+    BackHandler(locked || settings || searching || arranging || page != Page.MESA || editId != null) {
+        when {
+            editId != null -> { vm.engine.stopAll(); editId = null }
+            locked -> vm.toggleLock()
+            settings -> settings = false
+            searching -> { searching = false; query = "" }
+            arranging -> arranging = false
+            else -> navigate(Page.MESA)
+        }
+    }
+    if (editor != null) {
+        AudioEditor(item = editor, vm = vm, onBack = { vm.engine.stopAll(); editId = null },
+            onSave = { vm.engine.stopAll(); vm.save(it, editor.asset.durationMs); editId = null },
+            onDuplicate = { vm.engine.stopAll(); vm.duplicate(editor.pad); editId = null },
+            onDelete = { vm.engine.stopAll(); deletePad(editor.pad); editId = null })
+        return
+    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (locked) "Apresentação" else if (settings) "Ajustes" else if (page == Page.MESA) "Mesa de Som" else page.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        if (locked) Text(selected?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        boards.forEach { b -> DropdownMenuItem(text = { Text(b.name) }, onClick = { vm.select(b.id); menu = false }) }
-                        HorizontalDivider()
-                        DropdownMenuItem(text = { Text("+ Novo painel") }, onClick = { rename = false; boardDialog = true; menu = false })
-                        if (selected != null) {
-                            DropdownMenuItem(text = { Text("Renomear painel") }, onClick = { rename = true; boardDialog = true; menu = false })
-                            DropdownMenuItem(text = { Text("Excluir painel") }, onClick = { deleteBoard = true; menu = false })
+                    if (locked) TextButton(onClick = vm::toggleLock) { Text("Sair") }
+                    else if (settings) IconButton(onClick = { settings = false }) { Icon(Icons.Default.Close, "Fechar ajustes") }
+                    else {
+                        if (page != Page.BOARDS) IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Pesquisar") }
+                        IconButton(onClick = { settings = true }) { Icon(Icons.Default.Settings, "Ajustes") }
+                    }
+                }
+                if (!locked && !settings && searching) OutlinedTextField(query, { query = it }, placeholder = { Text("Pesquisar sons") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { IconButton(onClick = { query = ""; searching = false }) { Icon(Icons.Default.Close, "Limpar pesquisa") } },
+                    singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
+                if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importando áudios…", style = MaterialTheme.typography.labelSmall) }
+            }
+        },
+        bottomBar = {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(bottom = 4.dp)) {
+                PlaybackBar(pads, playing, master, vm, locked, onMixer = { mixer = true })
+                if (!locked && !settings) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0,0,0,0)) {
+                    Page.entries.forEach { item -> NavigationBarItem(selected = page == item, onClick = { navigate(item) }, icon = { Icon(item.icon, null) }, label = { Text(item.title) }) }
+                }
+            }
+        }
+    ) { inset ->
+        val content = Modifier.fillMaxSize().padding(inset)
+        when {
+            settings && !locked -> SettingsPage(preferences, vm::updatePreferences, content)
+            locked || page == Page.MESA -> {
+                val visible = pads.filter { locked || query.isBlank() || it.pad.name.contains(query, true) }
+                Column(content) {
+                    if (!locked) {
+                        Surface(onClick = { chooseBoard = true }, enabled = !busy, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.List, null, tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                    Text(selected?.name ?: "Minha mesa", fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${pads.size} sons", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.Default.KeyboardArrowDown, "Escolher painel")
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(onClick = importFiles, enabled = selected != null && !busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Importar") }
+                            OutlinedButton(onClick = { arranging = !arranging; searching = false; query = "" }, enabled = pads.isNotEmpty()) { Text(if (arranging) "Concluir" else "Organizar") }
+                            IconButton(onClick = { arranging = false; searching = false; query = ""; vm.toggleLock() }, enabled = !busy) { Icon(Icons.Default.Check, "Modo apresentação") }
+                        }
+                        if (arranging) Text("Segure e arraste a alça para mover. Use o menu do botão para ajuste fino.", Modifier.padding(horizontal = 20.dp, vertical = 5.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (visible.isEmpty()) EmptyMessage(if (pads.isEmpty()) "Sua mesa está vazia" else "Nenhum som encontrado", if (pads.isEmpty()) "Importe músicas e efeitos para começar." else "Tente outro termo.", Modifier.weight(1f))
+                    else {
+                        val cells = if (preferences.columns in 2..4) GridCells.Fixed(preferences.columns) else GridCells.Adaptive(if (locked) 110.dp else 142.dp)
+                        LazyVerticalGrid(columns = cells, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(true, false).forEach { overlay ->
+                                val group = visible.filter { it.pad.overlay == overlay }
+                                if (group.isNotEmpty()) {
+                                    item(key = "group-$overlay", span = { GridItemSpan(maxLineSpan) }) {
+                                        Text(if (overlay) "Efeitos" else "Músicas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp))
+                                    }
+                                    items(group, key = { it.pad.id }) { item ->
+                                        SoundTile(item, playing[item.pad.id], locked, arranging,
+                                            onPlay = { if (!arranging) trigger(item) },
+                                            onMenu = { contextPad = item },
+                                            onMove = { delta -> vm.move(item.pad.id, delta) })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                if (!locked) TextButton(onClick = { library = true }, enabled = !busy) { Text("Biblioteca") }
             }
-            if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importando áudios…", style = MaterialTheme.typography.bodySmall) }
-            else if (!locked) Button(onClick = { picker.launch(arrayOf("audio/*")) }, enabled = selected != null, modifier = Modifier.fillMaxWidth()) { Text("+ Importar áudios") }
-            Text("${pads.size} botões  •  ${playing.size} reproduzindo", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-        }
-    }, bottomBar = {
-        Surface(tonalElevation = 4.dp) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Volume", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = master, onValueChange = vm::setMaster, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                    Text("${(master * 100).toInt()}%")
+            page == Page.LIBRARY -> {
+                val filtered = assets.filter { query.isBlank() || it.name.contains(query, true) }
+                Column(content.padding(horizontal = 20.dp)) {
+                    Button(onClick = importFiles, enabled = selected != null && !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Importar áudios") }
+                    Text("Adicionar à mesa: ${selected?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+                    if (filtered.isEmpty()) EmptyMessage("Nenhum áudio", "Os arquivos importados aparecerão aqui.", Modifier.weight(1f))
+                    else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(filtered, key = { it.id }) { asset ->
+                            Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
+                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+                                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                        Text(asset.name, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                                        Text("${shortTime(asset.durationMs)} · ${String.format(Locale("pt","BR"), "%.1f", asset.sizeBytes / 1048576.0)} MB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(onClick = { vm.addExisting(asset) }, enabled = selected != null && !busy) { Icon(Icons.Default.Add, "Adicionar à mesa") }
+                                    IconButton(onClick = { deleteAsset = asset }, enabled = !busy) { Icon(Icons.Default.Delete, "Excluir arquivo") }
+                                }
+                            }
+                        }
+                    }
                 }
-                Button(onClick = vm.engine::stopAll, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer), modifier = Modifier.fillMaxWidth()) { Text("■  PARAR TODOS OS SONS") }
             }
-        }
-    }) { padding ->
-        if (pads.isEmpty()) Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Sua mesa está vazia", style = MaterialTheme.typography.titleLarge)
-                Text("Importe músicas e efeitos para começar.", style = MaterialTheme.typography.bodyMedium)
+            else -> Column(content.padding(horizontal = 20.dp)) {
+                Button(onClick = { renameBoard = null; boardDialog = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Novo painel") }
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(boards, key = { it.id }) { board ->
+                        Surface(onClick = { vm.select(board.id); navigate(Page.MESA) }, enabled = !busy, color = if (active == board.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.List, null)
+                                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(board.name, fontWeight = FontWeight.Medium); if (active == board.id) Text("Painel atual", style = MaterialTheme.typography.labelSmall) }
+                                IconButton(onClick = { renameBoard = board; boardDialog = true }, enabled = !busy) { Icon(Icons.Default.Edit, "Renomear painel") }
+                                IconButton(onClick = { deleteBoard = board }, enabled = !busy) { Icon(Icons.Default.Delete, "Excluir painel") }
+                            }
+                        }
+                    }
+                }
             }
-        } else LazyVerticalGrid(columns = GridCells.Adaptive(150.dp), modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(pads, key = { it.pad.id }) { item -> PadCard(item, playing[item.pad.id], locked, onPlay = { vm.toggle(item) }, onEdit = { editor = item }) }
         }
     }
-    if (boardDialog) NameDialog(if (rename) "Renomear painel" else "Novo painel", if (rename) selected?.name.orEmpty() else "", { boardDialog = false }) { name ->
-        if (rename) selected?.let { vm.renameBoard(it, name) } else vm.createBoard(name)
+    if (chooseBoard) ModalBottomSheet(onDismissRequest = { chooseBoard = false }) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Text("Escolher painel", style = MaterialTheme.typography.titleLarge)
+            boards.forEach { board -> ListItem(headlineContent = { Text(board.name) }, leadingContent = { Icon(Icons.Default.List, null) }, trailingContent = { if (active == board.id) Icon(Icons.Default.Check, "Selecionado") }, modifier = Modifier.clickable { vm.select(board.id); chooseBoard = false }) }
+            TextButton(onClick = { chooseBoard = false; renameBoard = null; boardDialog = true }) { Text("Criar painel") }
+        }
+    }
+    contextPad?.let { item ->
+        ModalBottomSheet(onDismissRequest = { contextPad = null }) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                Text(item.pad.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+                ListItem(headlineContent = { Text("Editar áudio") }, leadingContent = { Icon(Icons.Default.Edit, null) }, modifier = Modifier.clickable { editId = item.pad.id; contextPad = null })
+                ListItem(headlineContent = { Text("Duplicar botão") }, leadingContent = { Icon(Icons.Default.Add, null) }, modifier = Modifier.clickable { vm.duplicate(item.pad); contextPad = null })
+                ListItem(headlineContent = { Text("Mover para trás") }, leadingContent = { Icon(Icons.Default.KeyboardArrowUp, null) }, modifier = Modifier.clickable { vm.move(item.pad.id, -1); contextPad = null })
+                ListItem(headlineContent = { Text("Mover para frente") }, leadingContent = { Icon(Icons.Default.KeyboardArrowDown, null) }, modifier = Modifier.clickable { vm.move(item.pad.id, 1); contextPad = null })
+                ListItem(headlineContent = { Text("Excluir botão", color = MaterialTheme.colorScheme.error) }, leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { contextPad = null; deletePad(item.pad) })
+            }
+        }
+    }
+    if (boardDialog) NameDialog(if (renameBoard == null) "Novo painel" else "Renomear painel", renameBoard?.name.orEmpty(), { boardDialog = false }) {
+        val board = renameBoard
+        if (board == null) { vm.createBoard(it); navigate(Page.MESA) } else vm.renameBoard(board, it)
         boardDialog = false
     }
-    if (deleteBoard && selected != null) AlertDialog(onDismissRequest = { deleteBoard = false }, title = { Text("Excluir painel?") }, text = { Text("Os botões serão removidos. Os arquivos continuarão na biblioteca.") }, confirmButton = { TextButton(onClick = { vm.deleteBoard(selected); deleteBoard = false }) { Text("Excluir") } }, dismissButton = { TextButton(onClick = { deleteBoard = false }) { Text("Cancelar") } })
-    if (library) Dialog(onDismissRequest = { library = false }) {
-        Surface(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 500.dp).padding(16.dp)) {
-                Text("Biblioteca de áudios", style = MaterialTheme.typography.titleLarge)
-                Text("Toque em adicionar para criar outro botão com o mesmo arquivo.")
-                LazyColumn(Modifier.weight(1f, fill = false)) {
-                    items(assets, key = { it.id }) { asset ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text(asset.name, maxLines = 2); Text(timeLabel(asset.durationMs), style = MaterialTheme.typography.labelSmall) }
-                            TextButton(onClick = { vm.addExisting(asset) }) { Text("+") }
-                            TextButton(onClick = { vm.removeAsset(asset) }) { Text("Excluir") }
-                        }
-                        HorizontalDivider()
-                    }
+    deleteBoard?.let { board -> AlertDialog(onDismissRequest = { deleteBoard = null }, title = { Text("Excluir painel?") }, text = { Text("Os botões serão removidos, mas os arquivos continuarão na biblioteca.") }, confirmButton = { TextButton(onClick = { vm.deleteBoard(board); deleteBoard = null }) { Text("Excluir") } }, dismissButton = { TextButton(onClick = { deleteBoard = null }) { Text("Cancelar") } }) }
+    deleteAsset?.let { asset -> AlertDialog(onDismissRequest = { deleteAsset = null }, title = { Text("Excluir arquivo?") }, text = { Text(asset.name) }, confirmButton = { TextButton(onClick = { vm.removeAsset(asset); deleteAsset = null }) { Text("Excluir") } }, dismissButton = { TextButton(onClick = { deleteAsset = null }) { Text("Cancelar") } }) }
+    if (mixer) ModalBottomSheet(onDismissRequest = { mixer = false }) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Text("Mixer", style = MaterialTheme.typography.titleLarge)
+            Text("Volume dos sons em execução", style = MaterialTheme.typography.bodySmall)
+            if (playing.isEmpty()) Text("Nenhum som em execução", Modifier.padding(vertical = 20.dp))
+            playing.forEach { (id, state) ->
+                val pad = pads.firstOrNull { it.pad.id == id }?.pad
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(pad?.name ?: "Áudio", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = { vm.engine.pauseOrResume(id) }) { Text(if (state.paused) "Retomar" else "Pausar") }
+                    IconButton(onClick = { vm.engine.stop(id) }) { Icon(Icons.Default.Close, "Parar áudio") }
                 }
-                TextButton(onClick = { library = false }, modifier = Modifier.align(Alignment.End)) { Text("Fechar") }
+                Slider(value = state.volume, onValueChange = { vm.engine.setChannelVolume(id, it) })
+                HorizontalDivider()
             }
+            TextButton(onClick = { vm.engine.stopAll() }) { Text("Parar todos", color = MaterialTheme.colorScheme.error) }
         }
     }
-    editor?.let { item -> PadEditor(item, waveform = { vm.waveform(item.asset) }, onDismiss = { vm.engine.stopAll(); editor = null }, onSave = { vm.save(it, item.asset.durationMs); editor = null }, onPreview = { vm.preview(item.copy(pad = it)) }, onStop = vm.engine::stopAll, onDuplicate = { vm.engine.stopAll(); vm.duplicate(item.pad); editor = null }, onDelete = { vm.remove(item.pad); editor = null }) }
+}
+
+@Composable private fun EmptyMessage(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.PlayArrow, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun PadCard(item: PadWithAsset, playing: AudioEngine.Playing?, locked: Boolean, onPlay: () -> Unit, onEdit: () -> Unit) {
+@Composable private fun SoundTile(item: PadWithAsset, playing: AudioEngine.Playing?, locked: Boolean, arranging: Boolean, onPlay: () -> Unit, onMenu: () -> Unit, onMove: (Int) -> Unit) {
     val pad = item.pad
-    Surface(shape = MaterialTheme.shapes.large, color = Color(pad.color), contentColor = Color.White, border = BorderStroke(if (playing != null) 2.dp else 1.dp, if (playing != null) Color(0xFF66E6A6) else Color.White.copy(alpha = .12f)), modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).combinedClickable(onClick = onPlay, onLongClick = if (locked) null else onEdit)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val palette = MaterialTheme.colorScheme
+    val tint = Color(pad.color)
+    val currentMove by rememberUpdatedState(onMove)
+    Surface(shape = MaterialTheme.shapes.large, color = if (playing != null) palette.primaryContainer else palette.surfaceContainer,
+        border = BorderStroke(if (playing != null) 2.dp else 1.dp, if (playing != null) palette.primary else palette.outlineVariant.copy(alpha = .55f)),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).combinedClickable(onClick = onPlay, onLongClick = if (locked) null else onMenu)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (playing != null) "■" else "▶", color = Color(0xFFB2F6D1))
-                Spacer(Modifier.width(8.dp)); Text(pad.emoji)
+                Surface(shape = MaterialTheme.shapes.small, color = tint, contentColor = Color.White) {
+                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                        if (pad.emoji != "♪" && pad.emoji.isNotBlank()) Text(pad.emoji)
+                        else Icon(if (playing == null || playing.paused) Icons.Default.PlayArrow else Icons.Default.Close, if (playing == null) "Reproduzir" else "Parar")
+                    }
+                }
                 Spacer(Modifier.weight(1f))
-                if (!locked) TextButton(onClick = onEdit, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("⋮", color = Color.White) }
+                if (!locked && arranging) {
+                    Box(Modifier.size(48.dp).pointerInput(pad.id) {
+                        var dx = 0f; var dy = 0f
+                        detectDragGesturesAfterLongPress(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = {
+                            val d = if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) dy else dx
+                            if (kotlin.math.abs(d) > 20.dp.toPx()) currentMove(if (d > 0) 1 else -1)
+                        }) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
+                    }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Alça de reorganização") }
+                } else if (!locked) IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, "Opções do botão") }
             }
-            Text(pad.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (pad.overlay) "Efeito · ${timeLabel(pad.endMs - pad.startMs)}" else timeLabel(pad.endMs - pad.startMs), style = MaterialTheme.typography.labelSmall)
-            if (playing != null) LinearProgressIndicator(progress = { (playing.positionMs.toFloat() / playing.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF66E6A6))
+            Text(pad.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(when { playing == null -> shortTime(pad.endMs - pad.startMs); playing.loading -> "Carregando…"; playing.paused -> "Pausado"; else -> shortTime(playing.positionMs) + " / " + shortTime(playing.durationMs) }, style = MaterialTheme.typography.labelSmall, color = palette.onSurfaceVariant)
+            if (playing != null) LinearProgressIndicator(progress = { (playing.positionMs.toFloat() / playing.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable private fun PlaybackBar(pads: List<PadWithAsset>, playing: Map<String, AudioEngine.Playing>, master: Float, vm: MesaViewModel, locked: Boolean, onMixer: () -> Unit) {
+    val current = pads.firstOrNull { !it.pad.overlay && playing.containsKey(it.pad.id) } ?: pads.firstOrNull { playing.containsKey(it.pad.id) }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            if (current != null) {
+                val state = playing[current.pad.id]
+                if (state != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable(onClick = onMixer).padding(vertical = 8.dp)) {
+                            Text(current.pad.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                            Text(if (state.paused) "Pausado" else if (state.loading) "Carregando…" else "Reproduzindo · ${playing.size} ativo(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { vm.engine.pauseOrResume(current.pad.id) }) { Text(if (state.paused) "Retomar" else "Pausar") }
+                        IconButton(onClick = { vm.engine.stop(current.pad.id) }) { Icon(Icons.Default.Close, "Parar áudio") }
+                    }
+                    LinearProgressIndicator(progress = { (state.positionMs.toFloat()/state.durationMs.coerceAtLeast(1)).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${(master*100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                Slider(master, vm::setMaster, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                if (playing.isNotEmpty() && !locked) IconButton(onClick = onMixer) { Icon(Icons.Default.Settings, "Mixer") }
+                FilledTonalButton(onClick = vm.engine::stopAll, colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("■ Parar") }
+            }
         }
     }
 }
 
 @Composable private fun NameDialog(title: String, initial: String, dismiss: () -> Unit, confirm: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nome") }, singleLine = true) }, confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { confirm(name) }) { Text("Salvar") } }, dismissButton = { TextButton(onClick = dismiss) { Text("Cancelar") } })
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Nome") }, singleLine = true) }, confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { confirm(name) }) { Text("Salvar") } }, dismissButton = { TextButton(onClick = dismiss) { Text("Cancelar") } })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun PadEditor(item: PadWithAsset, waveform: suspend () -> FloatArray, onDismiss: () -> Unit, onSave: (SoundPad) -> Unit, onPreview: (SoundPad) -> Unit, onStop: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
-    val pad = item.pad
-    val duration = item.asset.durationMs
-    var peaks by remember(item.asset.id) { mutableStateOf<FloatArray?>(null) }
-    var waveError by remember(item.asset.id) { mutableStateOf(false) }
-    LaunchedEffect(item.asset.id) {
-        try { peaks = waveform() } catch (e: CancellationException) { throw e } catch (_: Exception) { waveError = true }
-    }
-    var name by remember(pad.id) { mutableStateOf(pad.name) }
-    var start by remember(pad.id) { mutableStateOf(timeLabel(pad.startMs)) }
-    var end by remember(pad.id) { mutableStateOf(timeLabel(pad.endMs)) }
-    var volume by remember(pad.id) { mutableFloatStateOf(pad.volume) }
-    var overlay by remember(pad.id) { mutableStateOf(pad.overlay) }
-    var loop by remember(pad.id) { mutableStateOf(pad.loop) }
-    var fadeIn by remember(pad.id) { mutableFloatStateOf(pad.fadeInMs / 1000f) }
-    var fadeOut by remember(pad.id) { mutableFloatStateOf(pad.fadeOutMs / 1000f) }
-    var color by remember(pad.id) { mutableLongStateOf(pad.color) }
-    var emoji by remember(pad.id) { mutableStateOf(pad.emoji) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    val s = parseTime(start)
-    val e = parseTime(end)
-    val valid = name.isNotBlank() && s != null && e != null && PlaybackRules.validClip(s, e, duration)
-    fun edited() = pad.copy(name = name.trim(), startMs = s ?: pad.startMs, endMs = e ?: pad.endMs, volume = volume, overlay = overlay, loop = loop, fadeInMs = (fadeIn * 1000).toLong(), fadeOutMs = (fadeOut * 1000).toLong(), color = color, emoji = emoji.take(8))
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(16.dp)) {
-                Text("Editar botão", style = MaterialTheme.typography.titleLarge)
-                Text(item.asset.name, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it.take(100) }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("Duração do arquivo: ${timeLabel(duration)}")
-                    when {
-                        peaks != null -> Waveform(peaks!!, s ?: pad.startMs, e ?: pad.endMs, duration)
-                        waveError -> Text("Forma de onda indisponível. Use o controle abaixo para editar o trecho.", style = MaterialTheme.typography.bodySmall)
-                        else -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Analisando áudio…", style = MaterialTheme.typography.bodySmall) }
+@Composable private fun SettingsPage(prefs: UiPreferences, update: (UiPreferences) -> Unit, modifier: Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Aparência", style = MaterialTheme.typography.titleMedium)
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(12.dp)) {
+                listOf("system" to "Automático", "light" to "Claro", "dark" to "Escuro").forEach { (value, title) ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { update(prefs.copy(theme = value)) }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(prefs.theme == value, onClick = null, modifier = Modifier.padding(end = 12.dp))
+                        Text(title)
                     }
-                    RangeSlider(value = (s ?: pad.startMs).coerceIn(0, duration).toFloat().coerceAtMost((e ?: pad.endMs).coerceIn(0, duration).toFloat())..(e ?: pad.endMs).coerceIn(0, duration).toFloat(), onValueChange = { range -> start = timeLabel(range.start.toLong()); end = timeLabel(range.endInclusive.toLong()) }, valueRange = 0f..duration.toFloat())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = start, onValueChange = { start = it }, label = { Text("Início") }, modifier = Modifier.weight(1f), singleLine = true, isError = s == null)
-                        OutlinedTextField(value = end, onValueChange = { end = it }, label = { Text("Fim") }, modifier = Modifier.weight(1f), singleLine = true, isError = e == null)
-                    }
-                    Text("Formato: mm:ss.mmm ou segundos. ${if (valid) "Trecho: ${timeLabel(e!!-s!!)}" else "Confira os limites."}", style = MaterialTheme.typography.bodySmall)
-                    Row { Button(onClick = { onPreview(edited()) }, enabled = valid) { Text("▶ Prévia") }; TextButton(onClick = onStop) { Text("■ Parar") } }
-                    Text("Volume: ${(volume * 100).toInt()}%")
-                    Slider(value = volume, onValueChange = { volume = it })
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Sobrepor outros sons", Modifier.weight(1f)); Switch(checked = overlay, onCheckedChange = { overlay = it }) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Repetir trecho", Modifier.weight(1f)); Switch(checked = loop, onCheckedChange = { loop = it }) }
-                    Text("Fade-in: ${String.format(Locale.ROOT, "%.1f", fadeIn)} s")
-                    Slider(value = fadeIn, onValueChange = { fadeIn = it }, valueRange = 0f..5f, steps = 9)
-                    Text("Fade-out: ${String.format(Locale.ROOT, "%.1f", fadeOut)} s")
-                    Slider(value = fadeOut, onValueChange = { fadeOut = it }, valueRange = 0f..5f, steps = 9)
-                    Text("Cor do botão")
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0xFF244637, 0xFF293E65, 0xFF643D43, 0xFF4B3E66, 0xFF624C26).forEach { c ->
-                            FilterChip(selected = color == c, onClick = { color = c }, label = { Text("●", color = Color(c)) })
-                        }
-                    }
-                    OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(8) }, label = { Text("Ícone ou emoji") }, singleLine = true)
-                    Row { TextButton(onClick = onDuplicate) { Text("Duplicar") }; TextButton(onClick = { confirmDelete = true }) { Text("Excluir botão", color = MaterialTheme.colorScheme.error) } }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(onClick = onDismiss) { Text("Cancelar") }; Button(enabled = valid, onClick = { onStop(); onSave(edited()) }) { Text("Salvar") } }
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Cores do sistema (Material You)", Modifier.weight(1f)); Switch(prefs.dynamic, { update(prefs.copy(dynamic = it)) }) }
+                }
             }
         }
-    }
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Excluir botão?") }, text = { Text("O áudio original permanecerá na biblioteca.") }, confirmButton = { TextButton(onClick = { onStop(); onDelete() }) { Text("Excluir") } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } })
-}
-
-@Composable private fun Waveform(peaks: FloatArray, start: Long, end: Long, duration: Long) {
-    val accent = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.outline
-    val surface = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-        drawRect(surface)
-        val a = (start.toDouble()/duration).coerceIn(0.0, 1.0).toFloat() * size.width
-        val b = (end.toDouble()/duration).coerceIn(0.0, 1.0).toFloat() * size.width
-        drawRect(accent.copy(alpha = .12f), topLeft = Offset(minOf(a,b),0f), size = Size(kotlin.math.abs(b-a),size.height))
-        peaks.forEachIndexed { i, peak ->
-            val x = (i + .5f) / peaks.size * size.width
-            val h = (peak * .47f * size.height).coerceAtLeast(1f)
-            drawLine(if (x in a..b) accent else muted, Offset(x, size.height/2-h), Offset(x,size.height/2+h), strokeWidth = (size.width/peaks.size*.7f).coerceAtLeast(1f), cap = StrokeCap.Round)
+        Text("Mesa", style = MaterialTheme.typography.titleMedium)
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Colunas")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0,2,3,4).forEach { number -> FilterChip(selected = prefs.columns == number, onClick = { update(prefs.copy(columns = number)) }, label = { Text(if (number == 0) "Auto" else number.toString()) }) }
+                }
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Feedback tátil", Modifier.weight(1f)); Switch(prefs.haptic, { update(prefs.copy(haptic = it)) }) }
+            }
         }
-        drawLine(accent, Offset(a,0f), Offset(a,size.height), 2.dp.toPx())
-        drawLine(accent, Offset(b,0f), Offset(b,size.height), 2.dp.toPx())
+        Text("Mesa de Som · 0.2.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

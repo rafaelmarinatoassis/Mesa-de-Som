@@ -39,6 +39,8 @@ interface SoundDao {
     @Query("SELECT COUNT(*) FROM pads WHERE assetId = :id") suspend fun assetUsage(id: String): Int
     @Insert suspend fun addAsset(asset: AudioAsset)
     @Delete suspend fun deleteAsset(asset: AudioAsset)
+    @Query("SELECT * FROM pads WHERE boardId = :boardId ORDER BY sortOrder, id") suspend fun orderedPads(boardId: String): List<SoundPad>
+    @Query("UPDATE pads SET sortOrder = :order WHERE id = :id") suspend fun setOrder(id: String, order: Long)
     @Insert suspend fun addPad(pad: SoundPad)
     @Update suspend fun updatePad(pad: SoundPad)
     @Delete suspend fun deletePad(pad: SoundPad)

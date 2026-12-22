@@ -18,8 +18,8 @@ class WaveformReader(context: Context) {
     private val directory = File(context.cacheDir, "waveforms").apply { mkdirs() }
     suspend fun read(file: File, hash: String, durationMs: Long): FloatArray = withContext(Dispatchers.IO) {
         require(durationMs > 0)
-        val bins = 240
-        val cached = File(directory, "v1-$hash.bin")
+        val bins = 1200
+        val cached = File(directory, "v2-$hash.bin")
         if (cached.length() == bins * 4L) {
             val values = runCatching { RandomAccessFile(cached, "r").use { input -> FloatArray(bins) { input.readFloat() } } }.getOrNull()
             if (values != null && values.all { it.isFinite() && it in 0f..1f }) return@withContext values

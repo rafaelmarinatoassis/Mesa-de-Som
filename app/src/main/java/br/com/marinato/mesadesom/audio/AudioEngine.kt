@@ -21,8 +21,8 @@ import java.io.File
 /** Main-thread-owned engine. One music channel plus up to three overlay channels. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AudioEngine(private val context: Context, private val onError: (String) -> Unit) {
-    data class Playing(val positionMs: Long, val durationMs: Long)
-    private data class Session(val item: PadWithAsset, val player: ExoPlayer)
+    data class Playing(val positionMs: Long, val durationMs: Long, val paused: Boolean = false, val loading: Boolean = false, val volume: Float = 1f)
+    private data class Session(val item: PadWithAsset, val player: ExoPlayer, var gain: Float = item.pad.volume)
     private val sessions = linkedMapOf<String, Session>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val manager = context.getSystemService(AudioManager::class.java)
@@ -48,8 +48,8 @@ class AudioEngine(private val context: Context, private val onError: (String) ->
                         val pad = session.item.pad
                         val pos = session.player.currentPosition.coerceAtLeast(0)
                         val duration = pad.endMs - pad.startMs
-                        session.player.volume = PlaybackRules.gain(pos, duration, pad.volume, _master.value, pad.fadeInMs, pad.fadeOutMs)
-                        progress[id] = Playing(pos.coerceAtMost(duration), duration)
+                        session.player.volume = PlaybackRules.gain(pos, duration, session.gain, _master.value, pad.fadeInMs, pad.fadeOutMs)
+                        progress[id] = Playing(pos.coerceAtMost(duration), duration, !session.player.playWhenReady, session.player.playbackState == Player.STATE_BUFFERING, session.gain)
                     }
                     _playing.value = progress
                 }
@@ -57,6 +57,8 @@ class AudioEngine(private val context: Context, private val onError: (String) ->
             }
         }
     }
+    fun pauseOrResume(id: String) { sessions[id]?.player?.let { it.playWhenReady = !it.playWhenReady } }
+    fun setChannelVolume(id: String, value: Float) { sessions[id]?.gain = value.coerceIn(0f, 1f) }
     fun setMaster(value: Float) { _master.value = value.coerceIn(0f, 1f) }
     fun toggle(item: PadWithAsset, file: File) {
         if (sessions.containsKey(item.pad.id)) stop(item.pad.id) else play(item, file)
@@ -91,7 +93,7 @@ class AudioEngine(private val context: Context, private val onError: (String) ->
             })
             player.prepare()
             player.playWhenReady = true
-            _playing.value = _playing.value + (pad.id to Playing(0, pad.endMs-pad.startMs))
+            _playing.value = _playing.value + (pad.id to Playing(0, pad.endMs-pad.startMs, loading = true, volume = pad.volume))
         } catch (e: Exception) { stop(pad.id); onError("Falha ao iniciar o áudio") }
     }
     fun stop(id: String) {

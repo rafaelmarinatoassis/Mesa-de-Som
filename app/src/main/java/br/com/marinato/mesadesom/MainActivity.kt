@@ -5,9 +5,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.marinato.mesadesom.ui.MesaTheme
 import androidx.lifecycle.ViewModelProvider
 import br.com.marinato.mesadesom.ui.MesaScreen
 import br.com.marinato.mesadesom.ui.MesaViewModel
@@ -20,7 +20,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         vm = ViewModelProvider(this)[MesaViewModel::class.java]
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF66E6A6), background = Color(0xFF11151A), surface = Color(0xFF171D24))) { MesaScreen(vm) }
+            val preferences by vm.preferences.collectAsStateWithLifecycle()
+            MesaTheme(preferences) { MesaScreen(vm) }
         }
     }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations && ::vm.isInitialized) vm.engine.stopAll() }

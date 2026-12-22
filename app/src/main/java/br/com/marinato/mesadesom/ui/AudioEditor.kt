@@ -173,7 +173,7 @@ private fun parseTime(raw: String): Long? {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(0xFF244637,0xFF293E65,0xFF643D43,0xFF4B3E66,0xFF624C26).forEach { c -> FilterChip(selected = color == c, onClick = { color = c }, label = { Text("●", color = Color(c)) }) }
                 }
-                OutlinedTextField(emoji, { emoji = it.take(8) }, label = { Text("Ícone ou emoji") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FlatIconPicker(emoji, { emoji = it })
             }
             Row { TextButton(onClick = onDuplicate) { Text("Duplicar botão") }; TextButton(onClick = { confirmDelete = true }) { Text("Excluir", color = MaterialTheme.colorScheme.error) } }
         }

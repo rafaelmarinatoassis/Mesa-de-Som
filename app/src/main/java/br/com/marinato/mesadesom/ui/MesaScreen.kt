@@ -53,6 +53,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
     val sharedText by vm.sharedText.collectAsStateWithLifecycle()
     val sharedFiles by vm.sharedFiles.collectAsStateWithLifecycle()
     var importSheet by rememberSaveable { mutableStateOf(false) }
+    var builtInSheet by rememberSaveable { mutableStateOf(false) }
     var downloadDialog by rememberSaveable { mutableStateOf(false) }
     var downloadText by rememberSaveable { mutableStateOf("") }
     val locked by vm.locked.collectAsStateWithLifecycle()
@@ -174,7 +175,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
                     }
                     if (visible.isEmpty()) EmptyMessage(if (pads.isEmpty()) "Sua mesa está vazia" else "Nenhum som encontrado", if (pads.isEmpty()) "Importe músicas e efeitos para começar." else "Tente outro termo.", Modifier.weight(1f))
                     else {
-                        val cells = if (preferences.columns in 2..4) GridCells.Fixed(preferences.columns) else GridCells.Adaptive(if (locked) 110.dp else 142.dp)
+                        val cells = if (preferences.columns in 2..4) GridCells.Fixed(preferences.columns) else GridCells.Adaptive(if (locked) 110.dp else 104.dp)
                         LazyVerticalGrid(columns = cells, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf(true, false).forEach { overlay ->
                                 val group = visible.filter { it.pad.overlay == overlay }
@@ -247,8 +248,14 @@ private enum class Page(val title: String, val icon: ImageVector) {
                     importSheet = false
                     downloadDialog = true
                 })
+            ListItem(headlineContent = { Text("Efeitos sonoros") }, supportingContent = { Text("18 efeitos integrados · disponíveis offline") },
+                leadingContent = { FlatSoundIcon("@drum", MaterialTheme.colorScheme.primary) }, modifier = Modifier.clickable {
+                    importSheet = false
+                    builtInSheet = true
+                })
         }
     }
+    if (builtInSheet && !locked) BuiltInEffectsSheet(onClose = { builtInSheet = false }, enabled = !busy && selected != null, onAdd = { effects -> builtInSheet = false; vm.addBuiltInEffects(effects) })
     if (downloadDialog && !locked) DownloadDialog(vm, downloadText, { downloadText = it }, selected?.name.orEmpty(), selected != null && !busy, { downloadDialog = false })
     if (sharedFiles.isNotEmpty() && !locked && !busy && selected != null && !downloadDialog && editId == null) {
         AlertDialog(onDismissRequest = vm::clearSharedFiles, title = { Text("Importar arquivos compartilhados?") },
@@ -323,13 +330,13 @@ private enum class Page(val title: String, val icon: ImageVector) {
     Surface(shape = MaterialTheme.shapes.large, color = tileColor,
         border = BorderStroke(if (playing != null) 2.dp else 1.dp, if (playing != null) palette.primary else palette.outlineVariant.copy(alpha = .55f)),
         modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).combinedClickable(onClick = onPlay, onLongClick = if (locked) null else onMenu)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.small, color = tint, contentColor = Color.White) {
-                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                        if (pad.emoji != "♪" && pad.emoji.isNotBlank()) Text(pad.emoji)
-                        else Icon(if (playing == null || playing.paused) Icons.Default.PlayArrow else Icons.Default.Close, if (playing == null) "Reproduzir" else "Parar")
-                    }
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    if (playing != null && !playing.paused) Icon(Icons.Default.Close, "Parar", tint = palette.primary)
+                    else if (pad.emoji.startsWith("@")) FlatSoundIcon(pad.emoji, tint)
+                    else if (pad.emoji != "♪" && pad.emoji.isNotBlank()) Text(pad.emoji)
+                    else FlatSoundIcon(if (pad.overlay) "@hit" else "@music", palette.primary)
                 }
                 Spacer(Modifier.weight(1f))
                 if (!locked && arranging) {
@@ -340,7 +347,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
                             if (kotlin.math.abs(d) > 20.dp.toPx()) currentMove(if (d > 0) 1 else -1)
                         }) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
                     }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Alça de reorganização") }
-                } else if (!locked) IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, "Opções do botão") }
+                } else if (!locked) IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, "Opções do botão", modifier = Modifier.size(18.dp)) }
             }
             Text(pad.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(when { playing == null -> shortTime(pad.endMs - pad.startMs); playing.loading -> "Carregando…"; playing.paused -> "Pausado"; else -> shortTime(playing.positionMs) + " / " + shortTime(playing.durationMs) }, style = MaterialTheme.typography.labelSmall, color = palette.onSurfaceVariant)
@@ -417,6 +424,6 @@ private enum class Page(val title: String, val icon: ImageVector) {
         }
         TextButton(onClick = { update(UiPreferences()); advanced = false }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar preferências padrão") }
         }
-        Text("Mesa de Som · 0.3.5", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Mesa de Som · 0.3.6", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

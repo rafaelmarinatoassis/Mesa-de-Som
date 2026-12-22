@@ -16,7 +16,7 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.5 (prévia)
+## Estado da versão 0.3.6 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
@@ -53,3 +53,7 @@ A inicialização normal a frio utiliza a SplashScreen do Android e uma transiç
 ## Personalização de cores
 
 Novas instalações abrem no tema claro branco com azul da marca (#4285F4) como cor-base. A interface deriva tons com contraste adequado para os componentes, de acordo com o tema. Em Configurações > Aparência, o usuário pode escolher tema escuro/automático, uma cor predefinida ou qualquer cor RGB/HEX. Escolher uma cor manual desativa as cores dinâmicas; as preferências são persistidas. Instalações existentes preservam o tema já salvo. A marca e o ícone do aplicativo não mudam com a personalização.
+
+## Efeitos integrados
+
+Na primeira instalação, uma mesa chamada Minha primeira mesa é criada com 18 efeitos editáveis e configurados para sobrepor músicas. Em instalações existentes, a mesa do usuário não é alterada. O menu Importar > Efeitos sonoros permite recuperar ou adicionar efeitos a qualquer painel sem duplicar os mesmos arquivos no painel. Os efeitos são sintetizados localmente a partir do código original em StarterEffects.kt (WAV PCM mono, 22,05 kHz, 16 bits). Não contêm gravações de terceiros; aplausos e risadas são aproximações sintéticas, e silêncio cômico é uma pausa com sinal discreto. O código próprio segue a licença MIT. Ícones flat vetoriais próprios substituem emojis nos novos efeitos; ícones/emoji anteriormente personalizados são preservados até o usuário escolher outro. Ainda é necessário avaliar qualidade auditiva e desempenho em dispositivos reais.

@@ -11,6 +11,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
+import br.com.marinato.mesadesom.audio.StarterEffect
+import br.com.marinato.mesadesom.audio.StarterEffects
 
 class AudioRepository(private val context: Context, private val db: SoundDatabase) {
     val dao = db.sounds()
@@ -67,6 +69,38 @@ class AudioRepository(private val context: Context, private val db: SoundDatabas
                 temporary.delete()
                 createdFile?.delete()
             }
+        }
+    }
+
+    /** Seed a new board atomically, or add missing built-ins to an existing board. */
+    suspend fun addBuiltIns(board: Board, effects: List<StarterEffect>, createBoard: Boolean = false): Int = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val created = mutableListOf<File>()
+            try {
+                var added = 0
+                db.withTransaction {
+                    if (createBoard) dao.addBoard(board)
+                    val existingPads = dao.orderedPads(board.id).map { it.assetId }.toMutableSet()
+                    for (effect in effects.distinct()) {
+                        val bytes = StarterEffects.wav(effect)
+                        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                        val dest = File(directory, "$hash.wav")
+                        val existing = dao.findAsset(hash)
+                        if (!dest.exists()) {
+                            val tmp = File.createTempFile("starter_", ".tmp", directory)
+                            try { tmp.writeBytes(bytes); check(tmp.renameTo(dest)) { "Não foi possível gravar o efeito" }; if(existing == null) created.add(dest) }
+                            finally { tmp.delete() }
+                        }
+                        val asset = existing ?: AudioAsset(name = effect.title + ".wav", fileName = dest.name, sha256 = hash, durationMs = (effect.seconds*1000).toLong(), sizeBytes = bytes.size.toLong()).also { dao.addAsset(it) }
+                        if (existingPads.add(asset.id)) {
+                            dao.addPad(SoundPad(boardId = board.id, assetId = asset.id, name = effect.title, endMs = asset.durationMs, color = effect.color, emoji = effect.key, overlay = true, sortOrder = System.currentTimeMillis()+added))
+                            added++
+                        }
+                    }
+                }
+                created.clear()
+                added
+            } finally { created.forEach { it.delete() } }
         }
     }
 

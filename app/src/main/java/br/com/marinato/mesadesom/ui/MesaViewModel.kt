@@ -9,6 +9,7 @@ import androidx.room.withTransaction
 import br.com.marinato.mesadesom.audio.AudioEngine
 import br.com.marinato.mesadesom.audio.PlaybackRules
 import br.com.marinato.mesadesom.audio.WaveformReader
+import br.com.marinato.mesadesom.audio.StarterEffect
 import br.com.marinato.mesadesom.data.*
 import br.com.marinato.mesadesom.download.*
 import kotlinx.coroutines.Job
@@ -114,7 +115,18 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
     init {
         engine.setMaster(prefs.getFloat("master", .8f))
         viewModelScope.launch {
-            val first = repository.dao.firstBoard() ?: Board(name = "Minha mesa").also { repository.dao.addBoard(it) }
+            val first = repository.dao.firstBoard() ?: run {
+                _busy.value = true
+                try {
+                    val starter = Board(name = "Minha primeira mesa")
+                    repository.addBuiltIns(starter, StarterEffect.entries, createBoard = true)
+                    starter
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    _message.tryEmit("Não foi possível preparar os efeitos. Você pode adicioná-los pelo menu Importar.")
+                    Board(name = "Minha mesa").also { repository.dao.addBoard(it) }
+                } finally { _busy.value = false }
+            }
             val available = repository.dao.boards().first()
             if (available.none { it.id == _active.value }) select(first.id)
         }
@@ -133,6 +145,19 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
         engine.stopAll(); repository.dao.deleteBoard(board)
         val next = repository.dao.firstBoard() ?: Board(name = "Minha mesa").also { repository.dao.addBoard(it) }
         select(next.id)
+    }
+    fun addBuiltInEffects(effects: List<StarterEffect>) {
+        if (_busy.value || _locked.value || effects.isEmpty()) return
+        val board = boards.value.firstOrNull { it.id == active.value } ?: return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                val count = repository.addBuiltIns(board, effects)
+                _message.emit(if (count == 0) "Os efeitos já estão neste painel." else "$count efeito(s) adicionado(s).")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _message.emit("Não foi possível adicionar os efeitos. Tente novamente.") }
+            finally { _busy.value = false }
+        }
     }
     fun importFiles(uris: List<Uri>) {
         val board = active.value ?: return

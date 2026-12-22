@@ -25,3 +25,9 @@ Pendentes: pinça para zoom, arraste livre entre múltiplas posições, grupos c
 ## Importação por link (experimental)
 
 Na mesa, toque em Importar > Por link. Cole um ou mais links de vídeos autorizados do YouTube e escolha MP3, M4A ou Opus. O mecanismo local usa yt-dlp e FFmpeg; o arquivo convertido é copiado para a biblioteca e para o painel ativo. Links compartilhados pelo YouTube abrem a mesma tela. Áudios compartilhados por outros apps podem ser importados. Não há servidor nem conta. O processamento é sequencial, com progresso e cancelamento; não há fila persistente ou serviço em segundo plano. Vídeos privados, restritos ou não autorizados não são suportados. Mudanças da plataforma podem impedir downloads. Use somente conteúdo cujo download seja permitido pela plataforma e pelo titular. Consulte [avisos de terceiros](docs/THIRD_PARTY.md) antes de redistribuir APKs.
+
+## Releases automáticas
+
+Após uma compilação bem-sucedida na branch `main` (incluindo testes unitários e Lint), o GitHub Actions prepara uma release para o `versionName` de `app/build.gradle.kts`. Exemplo: `0.3.0` gera `v0.3.0`, com APK de teste e SHA-256 para conferência. Uma release por versão; versões existentes não são sobrescritas. Incremente também o `versionCode` ao lançar uma nova versão.
+
+Por padrão, as releases são criadas como rascunho de pré-lançamento para revisão. Antes de distribuir publicamente, revise os avisos e as obrigações das licenças de terceiros em `docs/THIRD_PARTY.md`, a assinatura e os testes em aparelho. Para permitir publicação automática das futuras versões, crie a variável de repositório `PUBLISH_RELEASES` com valor `true` em Settings > Secrets and variables > Actions > Variables. Rascunhos existentes podem ser publicados manualmente na página Releases. O APK continua sendo disponibilizado como artefato do workflow, independentemente dessa variável.

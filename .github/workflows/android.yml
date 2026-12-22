@@ -43,3 +43,48 @@ jobs:
             app/build/reports/
             app/build/test-results/
           if-no-files-found: ignore
+
+  release:
+    name: Preparar release da versão
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obter APK validado
+        uses: actions/download-artifact@v4
+        with:
+          name: Mesa-de-Som-debug
+          path: dist
+      - name: Criar release por versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUBLISH_RELEASES: ${{ vars.PUBLISH_RELEASES }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::versionName inválido ou ausente"
+            exit 1
+          fi
+          tag="v$version"
+          existing=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$tag" <<< "$existing"; then
+            echo "Release $tag já existe. Nenhum arquivo publicado será sobrescrito."
+            exit 0
+          fi
+          apk="Mesa-de-Som-$tag-debug.apk"
+          mv dist/app-debug.apk "dist/$apk"
+          (cd dist && sha256sum "$apk" > "$apk.sha256")
+          flags=(--prerelease)
+          if [[ "$PUBLISH_RELEASES" != "true" ]]; then
+            flags+=(--draft)
+          fi
+          gh release create "$tag" "dist/$apk" "dist/$apk.sha256" \
+            --target "$GITHUB_SHA" --title "Mesa de Som $tag" \
+            --generate-notes --notes "APK de teste (debug). Compilação, testes unitários e Android Lint concluídos. Testes em aparelho real ainda necessários. Assinatura de desenvolvimento: a atualização entre builds pode exigir reinstalação." \
+            "${flags[@]}"

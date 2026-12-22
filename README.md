@@ -10,14 +10,18 @@ A versão de teste usa assinatura debug. Builds em máquinas diferentes podem us
 
 ## Arquitetura
 
-Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutines. Sem backend ou permissão de internet. Compatibilidade planejada: Android 8 ou superior (API 26).
+Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutines. Sem backend. A partir da versão 0.3, a permissão de internet é usada somente pelo módulo opcional de download. A reprodução continua offline. Compatibilidade planejada: Android 8 ou superior (API 26).
 
 Licença: MIT.
 
-## Estado da versão 0.2.0 (prévia)
+## Estado da versão 0.3.0 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
 Novidades 0.2: temas claro/escuro/sistema, Material You (Android 12+), navegação inferior, busca, seções automáticas de músicas e efeitos, editor em tela inteira com zoom e edição na onda, prévia da faixa inteira e marcação, mini player e mixer, reorganização passo a passo por alça, desfazer exclusão de botões, feedback tátil e colunas configuráveis.
 
 Pendentes: pinça para zoom, arraste livre entre múltiplas posições, grupos com nomes próprios, favoritos, indicação da rota real de áudio, backup .mds, assinatura estável, medição de desempenho, testes em Android e pré-carregamento. O áudio para quando o aplicativo deixa o primeiro plano. O limite inicial é de quatro reproduções simultâneas. A compilação e a validação em aparelho real precisam ocorrer antes de usar em eventos.
+
+## Importação por link (experimental)
+
+Na mesa, toque em Importar > Por link. Cole um ou mais links de vídeos autorizados do YouTube e escolha MP3, M4A ou Opus. O mecanismo local usa yt-dlp e FFmpeg; o arquivo convertido é copiado para a biblioteca e para o painel ativo. Links compartilhados pelo YouTube abrem a mesma tela. Áudios compartilhados por outros apps podem ser importados. Não há servidor nem conta. O processamento é sequencial, com progresso e cancelamento; não há fila persistente ou serviço em segundo plano. Vídeos privados, restritos ou não autorizados não são suportados. Mudanças da plataforma podem impedir downloads. Use somente conteúdo cujo download seja permitido pela plataforma e pelo titular. Consulte [avisos de terceiros](docs/THIRD_PARTY.md) antes de redistribuir APKs.

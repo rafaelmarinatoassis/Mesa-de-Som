@@ -49,6 +49,12 @@ private enum class Page(val title: String, val icon: ImageVector) {
     val master by vm.engine.master.collectAsStateWithLifecycle()
     val output by vm.engine.output.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val download by vm.download.collectAsStateWithLifecycle()
+    val sharedText by vm.sharedText.collectAsStateWithLifecycle()
+    val sharedFiles by vm.sharedFiles.collectAsStateWithLifecycle()
+    var importSheet by rememberSaveable { mutableStateOf(false) }
+    var downloadDialog by rememberSaveable { mutableStateOf(false) }
+    var downloadText by rememberSaveable { mutableStateOf("") }
     val locked by vm.locked.collectAsStateWithLifecycle()
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
@@ -69,7 +75,15 @@ private enum class Page(val title: String, val icon: ImageVector) {
     val selected = boards.firstOrNull { it.id == active }
     val editor = pads.firstOrNull { it.pad.id == editId }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.importFiles(it) }
-    val importFiles: () -> Unit = { picker.launch(arrayOf("audio/*")) }
+    val importFiles: () -> Unit = { importSheet = true }
+    LaunchedEffect(sharedText, locked, busy, editId) {
+        val text = sharedText
+        if (text != null && !locked && !busy && editId == null) {
+            downloadText = text
+            downloadDialog = true
+            vm.clearSharedText()
+        }
+    }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     fun navigate(next: Page) { page = next; query = ""; searching = false; arranging = false }
     fun trigger(item: PadWithAsset) {
@@ -118,7 +132,11 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 if (!locked && !settings && searching) OutlinedTextField(query, { query = it }, placeholder = { Text("Pesquisar sons") },
                     leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { IconButton(onClick = { query = ""; searching = false }) { Icon(Icons.Default.Close, "Limpar pesquisa") } },
                     singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
-                if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importando áudios…", style = MaterialTheme.typography.labelSmall) }
+                if (download.running) {
+                    TextButton(onClick = { downloadDialog = true }) { Text("Download em andamento · ${download.index}/${download.total}") }
+                    if (download.progress != null) LinearProgressIndicator(progress = { download.progress ?: 0f }, modifier = Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importando áudios…", style = MaterialTheme.typography.labelSmall) }
             }
         },
         bottomBar = {
@@ -215,6 +233,28 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 }
             }
         }
+    }
+    if (importSheet && !locked) ModalBottomSheet(onDismissRequest = { importSheet = false }) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Text("Adicionar áudio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+            ListItem(headlineContent = { Text("Do dispositivo") }, supportingContent = { Text("MP3, WAV, M4A, FLAC e outros") },
+                leadingContent = { Icon(Icons.Default.List, null) }, modifier = Modifier.clickable {
+                    importSheet = false
+                    picker.launch(arrayOf("audio/*"))
+                })
+            ListItem(headlineContent = { Text("Por link do YouTube") }, supportingContent = { Text("Baixar e converter conteúdo autorizado") },
+                leadingContent = { Icon(Icons.Default.PlayArrow, null) }, modifier = Modifier.clickable {
+                    importSheet = false
+                    downloadDialog = true
+                })
+        }
+    }
+    if (downloadDialog && !locked) DownloadDialog(vm, downloadText, { downloadText = it }, selected?.name.orEmpty(), selected != null && !busy, { downloadDialog = false })
+    if (sharedFiles.isNotEmpty() && !locked && !busy && selected != null && !downloadDialog && editId == null) {
+        AlertDialog(onDismissRequest = vm::clearSharedFiles, title = { Text("Importar arquivos compartilhados?") },
+            text = { Text("${sharedFiles.size} áudio(s) serão adicionados a ${selected.name}.") },
+            confirmButton = { TextButton(onClick = { val files = sharedFiles; vm.clearSharedFiles(); vm.importFiles(files) }) { Text("Importar") } },
+            dismissButton = { TextButton(onClick = vm::clearSharedFiles) { Text("Cancelar") } })
     }
     if (chooseBoard) ModalBottomSheet(onDismissRequest = { chooseBoard = false }) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -370,6 +410,6 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Feedback tátil", Modifier.weight(1f)); Switch(prefs.haptic, { update(prefs.copy(haptic = it)) }) }
             }
         }
-        Text("Mesa de Som · 0.2.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Mesa de Som · 0.3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

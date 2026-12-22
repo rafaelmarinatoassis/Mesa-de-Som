@@ -18,11 +18,12 @@ class AudioRepository(private val context: Context, private val db: SoundDatabas
     private val mutex = Mutex()
     fun file(asset: AudioAsset) = File(directory, asset.fileName)
 
-    suspend fun importAudio(uri: Uri, boardId: String): SoundPad = mutex.withLock {
+    suspend fun importAudio(uri: Uri, boardId: String, providedName: String? = null): SoundPad = mutex.withLock {
         withContext(Dispatchers.IO) {
             val resolver = context.contentResolver
-            val displayName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Áudio"
+            val displayName = providedName ?: if (uri.scheme == "file") (uri.lastPathSegment ?: "Áudio") else
+                (resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Áudio")
             val temporary = File.createTempFile("import_", ".tmp", directory)
             var createdFile: File? = null
             try {

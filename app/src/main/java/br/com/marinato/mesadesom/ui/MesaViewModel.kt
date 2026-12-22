@@ -10,6 +10,9 @@ import br.com.marinato.mesadesom.audio.AudioEngine
 import br.com.marinato.mesadesom.audio.PlaybackRules
 import br.com.marinato.mesadesom.audio.WaveformReader
 import br.com.marinato.mesadesom.data.*
+import br.com.marinato.mesadesom.download.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -17,6 +20,67 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, SoundDatabase::class.java, "mesa_de_som.db").build()
     private val repository = AudioRepository(app, db)
     private val waveforms = WaveformReader(app)
+    private val downloader = AudioDownloader(app)
+    private var downloadJob: Job? = null
+    private val _download = MutableStateFlow(DownloadUi())
+    val download = _download.asStateFlow()
+    private val _sharedText = MutableStateFlow<String?>(null)
+    val sharedText = _sharedText.asStateFlow()
+    private val _sharedFiles = MutableStateFlow<List<Uri>>(emptyList())
+    val sharedFiles = _sharedFiles.asStateFlow()
+    fun receiveSharedText(text: String) { _sharedText.value = YouTubeLinks.extract(text).joinToString("\n").ifBlank { text.take(4000) } }
+    fun receiveSharedFiles(uris: List<Uri>) { _sharedFiles.value = uris }
+    fun clearSharedText() { _sharedText.value = null }
+    fun clearSharedFiles() { _sharedFiles.value = emptyList() }
+    fun downloadLinks(text: String, format: AudioFormat, quality: Int) {
+        if (_busy.value || _locked.value || downloadJob?.isActive == true) return
+        val board = active.value ?: return
+        val links = YouTubeLinks.extract(text)
+        if (links.isEmpty()) { _download.value = DownloadUi(message = "Informe um link válido de vídeo do YouTube."); return }
+        _busy.value = true
+        _download.value = DownloadUi(running = true, total = links.size, index = 1, message = "Preparando mecanismo de áudio…")
+        downloadJob = viewModelScope.launch {
+            var imported = 0
+            var failures = 0
+            var lastError = ""
+            try {
+                for ((i, link) in links.withIndex()) {
+                    _download.value = DownloadUi(true, i+1, links.size, null, "Preparando áudio…")
+                    try {
+                        downloader.download(link, format, quality, onProgress = { progress, phase ->
+                            _download.value = DownloadUi(true, i+1, links.size, progress, phase)
+                        }) { file, name ->
+                            _download.value = DownloadUi(true, i+1, links.size, null, "Importando à mesa…")
+                            repository.importAudio(Uri.fromFile(file), board, name)
+                        }
+                        imported++
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { failures++; lastError = e.message.orEmpty().take(500) }
+                }
+                val summary = "$imported de ${links.size} áudios importados" + if (failures > 0) ". Falhas: $failures. $lastError" else "."
+                _download.value = DownloadUi(message = summary, imported = imported)
+            } catch (e: CancellationException) {
+                _download.value = DownloadUi(message = "Download cancelado. $imported áudio(s) importado(s).", imported = imported)
+                throw e
+            } finally { _busy.value = false }
+        }
+    }
+    fun cancelDownloads() { downloadJob?.cancel() }
+    fun updateDownloadEngine() {
+        if (_busy.value || _locked.value) return
+        _busy.value = true
+        _download.value = DownloadUi(running = true, message = "Atualizando mecanismo…")
+        downloadJob = viewModelScope.launch {
+            try {
+                downloader.update()
+                _download.value = DownloadUi(message = "Mecanismo atualizado ou já na versão mais recente.")
+            } catch (e: CancellationException) {
+                _download.value = DownloadUi(message = "Atualização cancelada.")
+                throw e
+            } catch (e: Exception) { _download.value = DownloadUi(message = "Não foi possível atualizar: ${e.message.orEmpty().take(400)}") }
+            finally { _busy.value = false }
+        }
+    }
     private val prefs = app.getSharedPreferences("mesa", 0)
     private val _message = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _message.asSharedFlow()
@@ -113,5 +177,5 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
     fun removeAsset(asset: AudioAsset) = viewModelScope.launch {
         if (!repository.removeUnused(asset)) _message.emit("O áudio ainda está em uso por um botão")
     }
-    override fun onCleared() { engine.close(); db.close(); super.onCleared() }
+    override fun onCleared() { downloadJob?.cancel(); engine.close(); db.close(); super.onCleared() }
 }

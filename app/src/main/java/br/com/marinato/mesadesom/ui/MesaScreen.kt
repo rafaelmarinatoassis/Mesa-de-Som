@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,6 +47,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
     val assets by vm.assets.collectAsStateWithLifecycle()
     val playing by vm.engine.playing.collectAsStateWithLifecycle()
     val master by vm.engine.master.collectAsStateWithLifecycle()
+    val output by vm.engine.output.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val locked by vm.locked.collectAsStateWithLifecycle()
     val preferences by vm.preferences.collectAsStateWithLifecycle()
@@ -103,7 +106,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(if (locked) "Apresentação" else if (settings) "Ajustes" else if (page == Page.MESA) "Mesa de Som" else page.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                        if (locked) Text(selected?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (locked) Text(selected?.name.orEmpty() + " · " + output, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (locked) TextButton(onClick = vm::toggleLock) { Text("Sair") }
                     else if (settings) IconButton(onClick = { settings = false }) { Icon(Icons.Default.Close, "Fechar ajustes") }
@@ -243,6 +246,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Text("Mixer", style = MaterialTheme.typography.titleLarge)
             Text("Volume dos sons em execução", style = MaterialTheme.typography.bodySmall)
+            Text(output, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             if (playing.isEmpty()) Text("Nenhum som em execução", Modifier.padding(vertical = 20.dp))
             playing.forEach { (id, state) ->
                 val pad = pads.firstOrNull { it.pad.id == id }?.pad
@@ -274,8 +278,9 @@ private enum class Page(val title: String, val icon: ImageVector) {
     val pad = item.pad
     val palette = MaterialTheme.colorScheme
     val tint = Color(pad.color)
+    val tileColor by animateColorAsState(if (playing != null) palette.primaryContainer else palette.surfaceContainer, animationSpec = tween(140), label = "padColor")
     val currentMove by rememberUpdatedState(onMove)
-    Surface(shape = MaterialTheme.shapes.large, color = if (playing != null) palette.primaryContainer else palette.surfaceContainer,
+    Surface(shape = MaterialTheme.shapes.large, color = tileColor,
         border = BorderStroke(if (playing != null) 2.dp else 1.dp, if (playing != null) palette.primary else palette.outlineVariant.copy(alpha = .55f)),
         modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).combinedClickable(onClick = onPlay, onLongClick = if (locked) null else onMenu)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

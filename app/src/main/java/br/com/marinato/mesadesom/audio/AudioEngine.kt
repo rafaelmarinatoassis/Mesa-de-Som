@@ -4,6 +4,10 @@ import android.content.*
 import android.media.AudioAttributes as PlatformAudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.AudioDeviceInfo
+import android.media.AudioDeviceCallback
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -30,6 +34,20 @@ class AudioEngine(private val context: Context, private val onError: (String) ->
     val playing = _playing.asStateFlow()
     private val _master = MutableStateFlow(0.8f)
     val master = _master.asStateFlow()
+    private val _output = MutableStateFlow("Saída do sistema")
+    val output = _output.asStateFlow()
+    private fun refreshOutput() {
+        val devices = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        _output.value = when {
+            devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } -> "Bluetooth disponível"
+            devices.any { it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET } -> "Saída externa disponível"
+            else -> "Saída do sistema"
+        }
+    }
+    private val deviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) { refreshOutput() }
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) { refreshOutput() }
+    }
     private var hasFocus = false
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(PlatformAudioAttributes.Builder().setUsage(PlatformAudioAttributes.USAGE_MEDIA).setContentType(PlatformAudioAttributes.CONTENT_TYPE_MUSIC).build())
@@ -39,6 +57,8 @@ class AudioEngine(private val context: Context, private val onError: (String) ->
         override fun onReceive(context: Context?, intent: Intent?) { if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) stopAll() }
     }
     init {
+        refreshOutput()
+        manager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
         ContextCompat.registerReceiver(context, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch {
             while (isActive) {
@@ -102,5 +122,5 @@ class AudioEngine(private val context: Context, private val onError: (String) ->
         if (sessions.isEmpty() && hasFocus) { manager.abandonAudioFocusRequest(focus); hasFocus = false }
     }
     fun stopAll() { sessions.keys.toList().forEach(::stop) }
-    fun close() { stopAll(); context.unregisterReceiver(noisy); scope.cancel() }
+    fun close() { stopAll(); manager.unregisterAudioDeviceCallback(deviceCallback); context.unregisterReceiver(noisy); scope.cancel() }
 }

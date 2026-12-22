@@ -38,13 +38,18 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("theme", value.theme).putBoolean("dynamic", value.dynamic).putInt("columns", value.columns).putBoolean("haptic", value.haptic).apply()
     }
     fun move(id: String, delta: Int) = viewModelScope.launch {
-        val current = repository.dao.orderedPads(active.value ?: return@launch).toMutableList()
-        val from = current.indexOfFirst { it.id == id }
-        val to = from + delta
-        if (from < 0 || to !in current.indices) return@launch
-        val item = current.removeAt(from)
-        current.add(to, item)
-        db.withTransaction { current.forEachIndexed { i, pad -> repository.dao.setOrder(pad.id, i.toLong()) } }
+        val board = active.value ?: return@launch
+        db.withTransaction {
+            val current = repository.dao.orderedPads(board).toMutableList()
+            val from = current.indexOfFirst { it.id == id }
+            if (from < 0) return@withTransaction
+            val group = current.indices.filter { current[it].overlay == current[from].overlay }
+            val target = group.getOrNull(group.indexOf(from) + delta) ?: return@withTransaction
+            val item = current[from]
+            current[from] = current[target]
+            current[target] = item
+            current.forEachIndexed { i, pad -> repository.dao.setOrder(pad.id, i.toLong()) }
+        }
     }
     fun removeWithUndo(pad: SoundPad, onRemoved: suspend () -> Boolean) = viewModelScope.launch {
         engine.stop(pad.id)

@@ -84,11 +84,11 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
     val busy = _busy.asStateFlow()
     private val _locked = MutableStateFlow(false)
     val locked = _locked.asStateFlow()
-    private val _preferences = MutableStateFlow(UiPreferences(prefs.getString("theme", "system") ?: "system", prefs.getBoolean("dynamic", false), prefs.getInt("columns", 0), prefs.getBoolean("haptic", true)))
+    private val _preferences = MutableStateFlow(UiPreferences(prefs.getString("theme", "light") ?: "light", prefs.getBoolean("dynamic", false), prefs.getInt("columns", 0), prefs.getBoolean("haptic", true), prefs.getLong("accent", DEFAULT_ACCENT)))
     val preferences = _preferences.asStateFlow()
     fun updatePreferences(value: UiPreferences) {
         _preferences.value = value
-        prefs.edit().putString("theme", value.theme).putBoolean("dynamic", value.dynamic).putInt("columns", value.columns).putBoolean("haptic", value.haptic).apply()
+        prefs.edit().putString("theme", value.theme).putBoolean("dynamic", value.dynamic).putInt("columns", value.columns).putBoolean("haptic", value.haptic).putLong("accent", value.accent).apply()
     }
     fun move(id: String, delta: Int) = viewModelScope.launch {
         val board = active.value ?: return@launch

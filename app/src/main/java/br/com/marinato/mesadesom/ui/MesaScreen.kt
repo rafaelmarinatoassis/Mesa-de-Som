@@ -389,7 +389,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
         Text("Aparência", style = MaterialTheme.typography.titleMedium)
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(12.dp)) {
-                listOf("system" to "Automático", "light" to "Claro", "dark" to "Escuro").forEach { (value, title) ->
+                listOf("light" to "Claro (padrão)", "dark" to "Escuro", "system" to "Automático").forEach { (value, title) ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { update(prefs.copy(theme = value)) }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(prefs.theme == value, onClick = null, modifier = Modifier.padding(end = 12.dp))
                         Text(title)
@@ -401,6 +401,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 }
             }
         }
+        AccentSettings(prefs, update)
         TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) { Text(if (advanced) "Ocultar opções avançadas" else "Opções avançadas") }
         if (advanced) {
         Text("Mesa", style = MaterialTheme.typography.titleMedium)
@@ -416,6 +417,6 @@ private enum class Page(val title: String, val icon: ImageVector) {
         }
         TextButton(onClick = { update(UiPreferences()); advanced = false }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar preferências padrão") }
         }
-        Text("Mesa de Som · 0.3.4", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Mesa de Som · 0.3.5", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

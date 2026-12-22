@@ -16,7 +16,7 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.4 (prévia)
+## Estado da versão 0.3.5 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
@@ -37,7 +37,7 @@ Por padrão, as releases são criadas como rascunho de pré-lançamento para rev
 ## Princípios de experiência do usuário
 
 - Pronto para usar desde a primeira abertura, sem configuração obrigatória.
-- Padrões sensatos: tema do sistema, grade adaptativa, painel inicial automático, MP3 a 192 kbps e reprodução imediata após importar.
+- Padrões sensatos: tema claro branco, azul da marca como cor-base, grade adaptativa, painel inicial automático, MP3 a 192 kbps e reprodução imediata após importar.
 - Formato, qualidade, fades, loop, volume individual e preferências detalhadas ficam recolhidos em opções avançadas. O usuário mantém controle explícito do trecho e de música versus efeito; não classificamos automaticamente sons por duração, para evitar interrupções inesperadas durante eventos.
 - Nenhuma configuração de rede, conta ou atualização manual para o mecanismo de download. Não ler a área de transferência automaticamente: o botão Colar é acionado pelo usuário.
 - Preservar personalizações existentes; restaurar padrões somente por ação explícita e sem apagar painéis ou áudios.
@@ -49,3 +49,7 @@ A marca oficial é o monograma M multicolorido sobre branco, com dois faders. Co
 ## Abertura animada
 
 A inicialização normal a frio utiliza a SplashScreen do Android e uma transição vetorial em Compose de aproximadamente 1,5 segundo na escala de animação padrão. O M se forma com as duas metades e os faders deslizam; nome e slogan surgem suavemente. O tema acompanha a interface. Sem som, rede, GIF ou vídeo. Não repete a animação personalizada ao retomar, girar a tela ou receber um compartilhamento. A escala de animações do Android é respeitada; quando desativadas, a abertura é omitida. Não espera operações de rede ou um temporizador de carregamento adicional.
+
+## Personalização de cores
+
+Novas instalações abrem no tema claro branco com azul da marca (#4285F4) como cor-base. A interface deriva tons com contraste adequado para os componentes, de acordo com o tema. Em Configurações > Aparência, o usuário pode escolher tema escuro/automático, uma cor predefinida ou qualquer cor RGB/HEX. Escolher uma cor manual desativa as cores dinâmicas; as preferências são persistidas. Instalações existentes preservam o tema já salvo. A marca e o ícone do aplicativo não mudam com a personalização.

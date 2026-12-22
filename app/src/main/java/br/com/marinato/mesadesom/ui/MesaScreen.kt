@@ -383,7 +383,9 @@ private enum class Page(val title: String, val icon: ImageVector) {
 }
 
 @Composable private fun SettingsPage(prefs: UiPreferences, update: (UiPreferences) -> Unit, modifier: Modifier) {
+    var advanced by rememberSaveable { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Tudo pronto para usar. Personalize apenas se quiser.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Aparência", style = MaterialTheme.typography.titleMedium)
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(12.dp)) {
@@ -393,12 +395,14 @@ private enum class Page(val title: String, val icon: ImageVector) {
                         Text(title)
                     }
                 }
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                if (advanced && android.os.Build.VERSION.SDK_INT >= 31) {
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Cores do sistema (Material You)", Modifier.weight(1f)); Switch(prefs.dynamic, { update(prefs.copy(dynamic = it)) }) }
                 }
             }
         }
+        TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) { Text(if (advanced) "Ocultar opções avançadas" else "Opções avançadas") }
+        if (advanced) {
         Text("Mesa", style = MaterialTheme.typography.titleMedium)
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(12.dp)) {
@@ -410,6 +414,8 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Feedback tátil", Modifier.weight(1f)); Switch(prefs.haptic, { update(prefs.copy(haptic = it)) }) }
             }
         }
-        Text("Mesa de Som · 0.3.1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { update(UiPreferences()); advanced = false }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar preferências padrão") }
+        }
+        Text("Mesa de Som · 0.3.2", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

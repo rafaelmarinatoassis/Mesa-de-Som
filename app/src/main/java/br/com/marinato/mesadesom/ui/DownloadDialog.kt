@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.marinato.mesadesom.download.*
@@ -18,28 +19,33 @@ import br.com.marinato.mesadesom.download.*
     var formatName by rememberSaveable { mutableStateOf("MP3") }
     val format = AudioFormat.valueOf(formatName)
     var quality by rememberSaveable { mutableIntStateOf(192) }
-    var authorized by rememberSaveable { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     val count = remember(text) { YouTubeLinks.extract(text).size }
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Importar por link", style = MaterialTheme.typography.headlineSmall)
             Text("Destino: ${board.ifBlank { "Escolha um painel" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(text, { onText(it.take(16000)); authorized = false }, enabled = !state.running, label = { Text("Links do YouTube") }, placeholder = { Text("Cole um ou mais links") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(text, { onText(it.take(16000)) }, enabled = !state.running, label = { Text("Links do YouTube") }, placeholder = { Text("Cole um ou mais links") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(), trailingIcon = { TextButton(enabled = !state.running, onClick = { clipboard.getText()?.text?.let { onText(it.take(16000)) } }) { Text("Colar") } })
             Text("$count vídeo(s) identificado(s) · até 30 por lote", style = MaterialTheme.typography.labelSmall)
-            Text("Formato", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AudioFormat.entries.forEach { value -> FilterChip(selected = format == value, enabled = !state.running, onClick = { formatName = value.name }, label = { Text(value.label) }) }
-            }
-            if (format == AudioFormat.MP3) {
-                Text("Qualidade MP3", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(128,192,256,320).forEach { value -> FilterChip(selected = quality == value, enabled = !state.running, onClick = { quality = value }, label = { Text(value.toString()) }) }
+            if (!state.running) {
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (advanced) "Ocultar opções avançadas" else "Opções avançadas · ${format.label}" + if (format == AudioFormat.MP3) " · $quality kbps" else "")
                 }
-                Text("kbps · converter não melhora a qualidade da fonte.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = authorized, enabled = !state.running, onCheckedChange = { authorized = it })
-                Text("Confirmo que tenho autorização da plataforma e do titular para baixar este conteúdo.", style = MaterialTheme.typography.bodySmall)
+                if (advanced) {
+                    Text("Formato", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AudioFormat.entries.forEach { value -> FilterChip(selected = format == value, onClick = { formatName = value.name }, label = { Text(value.label) }) }
+                    }
+                    if (format == AudioFormat.MP3) {
+                        Text("Qualidade MP3", style = MaterialTheme.typography.titleSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(128,192,256,320).forEach { value -> FilterChip(selected = quality == value, onClick = { quality = value }, label = { Text(value.toString()) }) }
+                        }
+                        Text("kbps · converter não melhora a qualidade da fonte.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { formatName = "MP3"; quality = 192; advanced = false }) { Text("Usar padrão recomendado") }
+                }
             }
             if (state.message.isNotBlank()) Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -56,10 +62,10 @@ import br.com.marinato.mesadesom.download.*
                 OutlinedButton(onClick = vm::cancelDownloads, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
                 TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Voltar à mesa") }
             } else {
-                Button(onClick = { vm.downloadLinks(text, format, quality) }, enabled = canStart && authorized && count > 0, modifier = Modifier.fillMaxWidth()) { Text("Baixar e importar") }
-                Text("O mecanismo de download verifica atualizações automaticamente.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ao baixar, você confirma que tem autorização da plataforma e do titular para este conteúdo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { vm.downloadLinks(text, format, quality) }, enabled = canStart && count > 0, modifier = Modifier.fillMaxWidth()) { Text("Baixar e importar") }
             }
-            Text("O áudio ficará disponível offline. Mantenha o aplicativo aberto durante o download.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Disponível offline após importar. Mantenha o app aberto durante o download.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

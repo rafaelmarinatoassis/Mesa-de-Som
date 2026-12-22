@@ -89,7 +89,6 @@ private fun parseTime(raw: String): Long? {
             Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { requestBack() }) { Icon(Icons.Default.ArrowBack, "Voltar") }
                 Text("Editar áudio", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                TextButton(enabled = valid, onClick = { onSave(edited()) }) { Text("Salvar", fontWeight = FontWeight.SemiBold) }
             }
         },
         bottomBar = {
@@ -133,7 +132,10 @@ private fun parseTime(raw: String): Long? {
                 OutlinedTextField(start, { start = it }, label = { Text("Início") }, singleLine = true, isError = s == null, modifier = Modifier.weight(1f))
                 OutlinedTextField(end, { end = it }, label = { Text("Fim") }, singleLine = true, isError = e == null, modifier = Modifier.weight(1f))
             }
-            Text(if (valid) "Duração: ${timeLabel(right-left)}" else "Confira os limites do trecho.", color = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (valid) "Duração: ${timeLabel(right-left)}" else "Confira os limites do trecho.", modifier = Modifier.weight(1f), color = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { start = timeLabel(0); end = timeLabel(duration); zoom = 1; center = duration/2 }) { Text("Faixa inteira") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = valid, onClick = { previewStart = left; fullPreview = false; vm.preview(item.copy(pad = edited().copy(loop = false))) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PlayArrow, null); Text("Trecho") }
                 OutlinedButton(onClick = { previewStart = 0; fullPreview = true; vm.preview(item.copy(pad = edited().copy(startMs = 0, endMs = duration, loop = false, fadeInMs = 0, fadeOutMs = 0))) }, modifier = Modifier.weight(1f)) { Text("Faixa inteira") }
@@ -151,19 +153,18 @@ private fun parseTime(raw: String): Long? {
                 }
             }
             HorizontalDivider()
-            Text("Volume · ${(volume*100).toInt()}%", style = MaterialTheme.typography.titleSmall)
-            Slider(volume, { volume = it })
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.padding(horizontal = 12.dp)) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Text("Efeito (sobrepor músicas)", Modifier.weight(1f)); Switch(overlay, { overlay = it }) }
-                    HorizontalDivider()
-                    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Text("Repetir trecho", Modifier.weight(1f)); Switch(loop, { loop = it }) }
                 }
             }
             Surface(onClick = { expanded = !expanded }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Aparência e transições", Modifier.weight(1f), fontWeight = FontWeight.Medium); Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) }
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Opções avançadas", Modifier.weight(1f), fontWeight = FontWeight.Medium); Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) }
             }
             if (expanded) {
+                Text("Volume · ${(volume*100).toInt()}%", style = MaterialTheme.typography.titleSmall)
+                Slider(volume, { volume = it })
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Text("Repetir trecho", Modifier.weight(1f)); Switch(loop, { loop = it }) }
                 Text("Fade-in · ${String.format(Locale.ROOT,"%.1f",fadeIn)} s")
                 Slider(fadeIn, { fadeIn = it }, valueRange = 0f..5f, steps = 9)
                 Text("Fade-out · ${String.format(Locale.ROOT,"%.1f",fadeOut)} s")

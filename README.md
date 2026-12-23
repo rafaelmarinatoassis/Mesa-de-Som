@@ -16,7 +16,7 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.6 (prévia)
+## Estado da versão 0.3.7 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
@@ -56,4 +56,4 @@ Novas instalações abrem no tema claro branco com azul da marca (#4285F4) como 
 
 ## Efeitos integrados
 
-Na primeira instalação, uma mesa chamada Minha primeira mesa é criada com 18 efeitos editáveis e configurados para sobrepor músicas. Em instalações existentes, a mesa do usuário não é alterada. O menu Importar > Efeitos sonoros permite recuperar ou adicionar efeitos a qualquer painel sem duplicar os mesmos arquivos no painel. Os efeitos são sintetizados localmente a partir do código original em StarterEffects.kt (WAV PCM mono, 22,05 kHz, 16 bits). Não contêm gravações de terceiros; aplausos e risadas são aproximações sintéticas, e silêncio cômico é uma pausa com sinal discreto. O código próprio segue a licença MIT. Ícones flat vetoriais próprios substituem emojis nos novos efeitos; ícones/emoji anteriormente personalizados são preservados até o usuário escolher outro. Ainda é necessário avaliar qualidade auditiva e desempenho em dispositivos reais.
+Na primeira instalação, uma mesa chamada Minha primeira mesa é criada com 18 efeitos editáveis e configurados para sobrepor músicas. A partir da versão 0.3.7, os efeitos são gravações e produções sonoras disponibilizadas sob CC0, selecionadas e tratadas em Ogg Vorbis, 44,1 kHz, com áudio mono ou estéreo conforme a fonte. Funcionam offline, sem downloads. Instalações existentes atualizam somente os arquivos sintéticos exatos da versão 0.3.6, mantendo configurações dos botões e sem apagar os arquivos antigos. O menu Importar > Efeitos sonoros recupera ou adiciona efeitos sem duplicar o mesmo arquivo no painel. Consulte [origens e licenças](docs/STARTER_EFFECTS.md). A qualidade auditiva e reprodução em aparelho real ainda precisam ser avaliadas.

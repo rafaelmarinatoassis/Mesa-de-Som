@@ -115,6 +115,15 @@ class MesaViewModel(app: Application) : AndroidViewModel(app) {
     init {
         engine.setMaster(prefs.getFloat("master", .8f))
         viewModelScope.launch {
+            if (!prefs.getBoolean("starter_effects_hq_migrated", false)) {
+                _busy.value = true
+                try {
+                    repository.upgradeLegacyBuiltIns()
+                    prefs.edit().putBoolean("starter_effects_hq_migrated", true).apply()
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { _message.tryEmit("Não foi possível atualizar os efeitos antigos. Tentaremos ao reiniciar.") }
+                finally { _busy.value = false }
+            }
             val first = repository.dao.firstBoard() ?: run {
                 _busy.value = true
                 try {

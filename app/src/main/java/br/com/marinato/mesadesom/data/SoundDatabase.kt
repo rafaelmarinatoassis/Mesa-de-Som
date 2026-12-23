@@ -23,6 +23,19 @@ data class SoundPad(@PrimaryKey val id: String = newId(), val boardId: String, v
     val overlay: Boolean = false, val loop: Boolean = false, val fadeInMs: Long = 0,
     val fadeOutMs: Long = 0, val sortOrder: Long = System.currentTimeMillis())
 
+/** Keep user controls and map custom trim to the new file's bounds. Whole clips stay whole. */
+internal fun SoundPad.withUpdatedBuiltIn(oldDurationMs: Long, replacement: AudioAsset): SoundPad {
+    val duration = replacement.durationMs
+    val whole = startMs == 0L && endMs == oldDurationMs
+    val rescale = endMs > duration && oldDurationMs > 0
+    fun mapped(ms: Long): Long = if (rescale) (ms.toDouble() * duration / oldDurationMs).toLong() else ms
+    val start = if (whole) 0L else mapped(startMs).coerceIn(0L, duration - 1)
+    val end = if (whole) duration else mapped(endMs).coerceIn(start + 1, duration)
+    val length = end - start
+    return copy(assetId = replacement.id, startMs = start, endMs = end,
+        fadeInMs = fadeInMs.coerceAtMost(length), fadeOutMs = fadeOutMs.coerceAtMost(length))
+}
+
 data class PadWithAsset(@Embedded val pad: SoundPad,
     @Relation(parentColumn = "assetId", entityColumn = "id") val asset: AudioAsset)
 
@@ -41,6 +54,7 @@ interface SoundDao {
     @Delete suspend fun deleteAsset(asset: AudioAsset)
     @Query("SELECT * FROM pads WHERE boardId = :boardId ORDER BY sortOrder, id") suspend fun orderedPads(boardId: String): List<SoundPad>
     @Query("UPDATE pads SET sortOrder = :order WHERE id = :id") suspend fun setOrder(id: String, order: Long)
+    @Query("SELECT * FROM pads WHERE assetId = :assetId") suspend fun padsForAsset(assetId: String): List<SoundPad>
     @Insert suspend fun addPad(pad: SoundPad)
     @Update suspend fun updatePad(pad: SoundPad)
     @Delete suspend fun deletePad(pad: SoundPad)

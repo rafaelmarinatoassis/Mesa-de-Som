@@ -5,29 +5,32 @@ import java.nio.ByteOrder
 import kotlin.math.*
 import kotlin.random.Random
 
-/** Original procedural effects. No recordings, samples or network dependencies. */
-enum class StarterEffect(val key: String, val title: String, val seconds: Double, val color: Long) {
-    CLAP("@clap", "Aplausos", 3.2, 0xFF4285F4),
-    LAUGH("@laugh", "Risadas", 2.5, 0xFFB77912),
-    DRUM("@drum", "Rufar de tambores", 3.0, 0xFF4285F4),
-    CRICKET("@crick", "Grilos", 3.4, 0xFF27834A),
-    WIN("@win", "Vitória", 1.5, 0xFF27834A),
-    FAIL("@fail", "Fracasso", 1.5, 0xFFB77912),
-    WRONG("@wrong", "Resposta errada", .65, 0xFFC83A30),
-    RIGHT("@right", "Resposta certa", .85, 0xFF27834A),
-    HIT("@hit", "Impacto", .85, 0xFFC83A30),
-    SUSPENSE("@susp", "Suspense", 3.4, 0xFF7656BA),
-    BELL("@bell", "Campainha", 1.3, 0xFFB77912),
-    PARTY("@party", "Comemoração", 2.2, 0xFF7656BA),
-    SCRATCH("@scrat", "Record scratch", .85, 0xFF4285F4),
-    SILENCE("@quiet", "Silêncio cômico", 2.2, 0xFF69717B),
-    COUNT("@count", "Contagem regressiva", 3.6, 0xFF4285F4),
-    JOKE("@joke", "Ba dum tss", 1.5, 0xFF7656BA),
-    SWEEP("@sweep", "Transição", .95, 0xFF4285F4),
-    FANFARE("@horn", "Fanfarra", 2.6, 0xFFB77912)
+/** Stable IDs for built-in offline effects; legacy seconds identify v0.3.6 audio. */
+enum class StarterEffect(val key: String, val title: String, val seconds: Double, val color: Long, val durationMs: Long) {
+    CLAP("@clap", "Aplausos", 3.2, 0xFF4285F4, 5100L),
+    LAUGH("@laugh", "Risadas", 2.5, 0xFFB77912, 2250L),
+    DRUM("@drum", "Rufar de tambores", 3.0, 0xFF4285F4, 3000L),
+    CRICKET("@crick", "Grilos", 3.4, 0xFF27834A, 4330L),
+    WIN("@win", "Vitória", 1.5, 0xFF27834A, 3620L),
+    FAIL("@fail", "Fracasso", 1.5, 0xFFB77912, 2800L),
+    WRONG("@wrong", "Resposta errada", .65, 0xFFC83A30, 494L),
+    RIGHT("@right", "Resposta certa", .85, 0xFF27834A, 1430L),
+    HIT("@hit", "Impacto", .85, 0xFFC83A30, 3500L),
+    SUSPENSE("@susp", "Suspense", 3.4, 0xFF7656BA, 4800L),
+    BELL("@bell", "Campainha", 1.3, 0xFFB77912, 3500L),
+    PARTY("@party", "Comemoração", 2.2, 0xFF7656BA, 4900L),
+    SCRATCH("@scrat", "Record scratch", .85, 0xFF4285F4, 915L),
+    SILENCE("@quiet", "Silêncio cômico", 2.2, 0xFF69717B, 2200L),
+    COUNT("@count", "Contagem regressiva", 3.6, 0xFF4285F4, 4650L),
+    JOKE("@joke", "Ba dum tss", 1.5, 0xFF7656BA, 2100L),
+    SWEEP("@sweep", "Transição", .95, 0xFF4285F4, 550L),
+    FANFARE("@horn", "Fanfarra", 2.6, 0xFFB77912, 3620L);
+
+    val assetPath: String get() = "starter_effects/"+name.lowercase()+".ogg"
 }
 
-object StarterEffects {
+/** Used only to identify the old synthetic recordings without touching user imports. */
+object LegacyStarterEffects {
     const val RATE = 22050
     private const val TAU = 2 * PI
     fun wav(effect: StarterEffect): ByteArray {

@@ -95,7 +95,7 @@ internal fun BuiltInEffectsSheet(onClose: () -> Unit, enabled: Boolean, onAdd: (
                     fun toggle() { chosen = if (effect in chosen) chosen-effect else chosen+effect }
                     ListItem(
                         headlineContent = { Text(effect.title) },
-                        supportingContent = { Text(String.format(java.util.Locale("pt","BR"), "%.1f s", effect.seconds)) },
+                        supportingContent = { Text(String.format(java.util.Locale("pt","BR"), "%.1f s", effect.durationMs / 1000.0)) },
                         leadingContent = { FlatSoundIcon(effect.key, Color(effect.color)) },
                         trailingContent = { Checkbox(checked = effect in chosen, onCheckedChange = { toggle() }) },
                         modifier = Modifier.clickable { toggle() }

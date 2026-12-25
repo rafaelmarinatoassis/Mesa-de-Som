@@ -16,11 +16,13 @@ Um módulo Android: Kotlin, Jetpack Compose, Material 3, Room, Media3 e coroutin
 
 Licença: MIT.
 
-## Estado da versão 0.3.7 (prévia)
+## Estado da versão 0.3.8 (prévia)
 
 Código inicial disponível na branch `main`: criação/seleção de painéis, biblioteca local, importação em lote, botões com reprodução de trechos, ajuste manual e por slider, forma de onda real com cache, prévia, cores, emoji, volume, fades, loop, sobreposição, parada global e bloqueio de edição.
 
 Novidades 0.2: temas claro/escuro/sistema, Material You (Android 12+), navegação inferior, busca, seções automáticas de músicas e efeitos, editor em tela inteira com zoom e edição na onda, prévia da faixa inteira e marcação, mini player e mixer, reorganização passo a passo por alça, desfazer exclusão de botões, feedback tátil e colunas configuráveis.
+
+Novidades 0.3.8: ícones vetoriais Rounded Outline com geometria centralizada, traço de 2 dp e fundo de cor suave; cartões reservam duas linhas de título e a posição da duração e do progresso. Navegação com símbolos distintos. Mantém temas e dados existentes.
 
 Pendentes: pinça para zoom, arraste livre entre múltiplas posições, grupos com nomes próprios, favoritos, indicação da rota real de áudio, backup .mds, assinatura estável, medição de desempenho, testes em Android e pré-carregamento. O áudio para quando o aplicativo deixa o primeiro plano. O limite inicial é de quatro reproduções simultâneas. A compilação e a validação em aparelho real precisam ocorrer antes de usar em eventos.
 

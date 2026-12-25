@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,7 +87,7 @@ private fun parseTime(raw: String): Long? {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { requestBack() }) { Icon(Icons.Default.ArrowBack, "Voltar") }
+                IconButton(onClick = { requestBack() }) { Icon(Icons.Rounded.ArrowBack, "Voltar") }
                 Text("Editar áudio", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
         },
@@ -137,9 +137,9 @@ private fun parseTime(raw: String): Long? {
                 TextButton(onClick = { start = timeLabel(0); end = timeLabel(duration); zoom = 1; center = duration/2 }) { Text("Faixa inteira") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = valid, onClick = { previewStart = left; fullPreview = false; vm.preview(item.copy(pad = edited().copy(loop = false))) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.PlayArrow, null); Text("Trecho") }
+                Button(enabled = valid, onClick = { previewStart = left; fullPreview = false; vm.preview(item.copy(pad = edited().copy(loop = false))) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.PlayArrow, null); Text("Trecho") }
                 OutlinedButton(onClick = { previewStart = 0; fullPreview = true; vm.preview(item.copy(pad = edited().copy(startMs = 0, endMs = duration, loop = false, fadeInMs = 0, fadeOutMs = 0))) }, modifier = Modifier.weight(1f)) { Text("Faixa inteira") }
-                IconButton(onClick = { vm.engine.stopAll() }) { Icon(Icons.Default.Close, "Parar prévia") }
+                IconButton(onClick = { vm.engine.stopAll() }) { Icon(Icons.Rounded.Close, "Parar prévia") }
             }
             if (state != null) {
                 LinearProgressIndicator(progress = { (state.positionMs.toFloat()/state.durationMs.coerceAtLeast(1)).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
@@ -159,7 +159,7 @@ private fun parseTime(raw: String): Long? {
                 }
             }
             Surface(onClick = { expanded = !expanded }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Opções avançadas", Modifier.weight(1f), fontWeight = FontWeight.Medium); Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) }
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Opções avançadas", Modifier.weight(1f), fontWeight = FontWeight.Medium); Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null) }
             }
             if (expanded) {
                 Text("Volume · ${(volume*100).toInt()}%", style = MaterialTheme.typography.titleSmall)

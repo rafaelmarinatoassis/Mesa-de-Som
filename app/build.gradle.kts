@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.marinato.mesadesom"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.3.6"
+        versionCode = 11
+        versionName = "0.3.8"
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true }

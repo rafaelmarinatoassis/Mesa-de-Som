@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 import br.com.marinato.mesadesom.audio.StarterEffect
-import br.com.marinato.mesadesom.audio.StarterEffects
+import br.com.marinato.mesadesom.audio.LegacyStarterEffects
 
 class AudioRepository(private val context: Context, private val db: SoundDatabase) {
     val dao = db.sounds()
@@ -72,6 +72,53 @@ class AudioRepository(private val context: Context, private val db: SoundDatabas
         }
     }
 
+    private fun hash(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+    /** Reads checked-in audio from the APK, never from the network. */
+    private suspend fun builtInAsset(effect: StarterEffect, created: MutableList<File>): AudioAsset {
+        val bytes = context.assets.open(effect.assetPath).use { it.readBytes() }
+        val hash = hash(bytes)
+        val dest = File(directory, "$hash.ogg")
+        val existing = dao.findAsset(hash)
+        if (!dest.exists()) {
+            val tmp = File.createTempFile("starter_", ".tmp", directory)
+            try {
+                tmp.writeBytes(bytes)
+                check(tmp.renameTo(dest)) { "Não foi possível gravar o efeito" }
+                if (existing == null) created.add(dest)
+            } finally { tmp.delete() }
+        }
+        return existing ?: AudioAsset(
+            name = effect.title + ".ogg", fileName = dest.name, sha256 = hash,
+            durationMs = effect.durationMs, sizeBytes = bytes.size.toLong()
+        ).also { dao.addAsset(it) }
+    }
+
+    /** Upgrade only exact legacy built-ins. Preserve board, pad metadata and old files. */
+    suspend fun upgradeLegacyBuiltIns(): Int = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val created = mutableListOf<File>()
+            try {
+                var updated = 0
+                db.withTransaction {
+                    for (effect in StarterEffect.entries) {
+                        val legacy = dao.findAsset(hash(LegacyStarterEffects.wav(effect))) ?: continue
+                        val pads = dao.padsForAsset(legacy.id)
+                        if (pads.isEmpty()) continue
+                        val replacement = builtInAsset(effect, created)
+                        for (pad in pads) {
+                            dao.updatePad(pad.withUpdatedBuiltIn(legacy.durationMs, replacement))
+                            updated++
+                        }
+                    }
+                }
+                created.clear()
+                updated
+            } finally { created.forEach { it.delete() } }
+        }
+    }
+
     /** Seed a new board atomically, or add missing built-ins to an existing board. */
     suspend fun addBuiltIns(board: Board, effects: List<StarterEffect>, createBoard: Boolean = false): Int = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -82,16 +129,7 @@ class AudioRepository(private val context: Context, private val db: SoundDatabas
                     if (createBoard) dao.addBoard(board)
                     val existingPads = dao.orderedPads(board.id).map { it.assetId }.toMutableSet()
                     for (effect in effects.distinct()) {
-                        val bytes = StarterEffects.wav(effect)
-                        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-                        val dest = File(directory, "$hash.wav")
-                        val existing = dao.findAsset(hash)
-                        if (!dest.exists()) {
-                            val tmp = File.createTempFile("starter_", ".tmp", directory)
-                            try { tmp.writeBytes(bytes); check(tmp.renameTo(dest)) { "Não foi possível gravar o efeito" }; if(existing == null) created.add(dest) }
-                            finally { tmp.delete() }
-                        }
-                        val asset = existing ?: AudioAsset(name = effect.title + ".wav", fileName = dest.name, sha256 = hash, durationMs = (effect.seconds*1000).toLong(), sizeBytes = bytes.size.toLong()).also { dao.addAsset(it) }
+                        val asset = builtInAsset(effect, created)
                         if (existingPads.add(asset.id)) {
                             dao.addPad(SoundPad(boardId = board.id, assetId = asset.id, name = effect.title, endMs = asset.durationMs, color = effect.color, emoji = effect.key, overlay = true, sortOrder = System.currentTimeMillis()+added))
                             added++

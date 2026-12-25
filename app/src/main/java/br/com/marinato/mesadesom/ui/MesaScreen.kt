@@ -12,14 +12,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -35,8 +34,8 @@ import java.util.Locale
 internal fun timeLabel(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d.%03d", ms / 60000, (ms / 1000) % 60, ms % 1000)
 internal fun shortTime(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d", ms / 60000, (ms / 1000) % 60)
 
-private enum class Page(val title: String, val icon: ImageVector) {
-    MESA("Mesa", Icons.Default.Home), LIBRARY("Biblioteca", Icons.Default.List), BOARDS("Painéis", Icons.Default.List)
+private enum class Page(val title: String, val icon: String) {
+    MESA("Mesa", "#home"), LIBRARY("Biblioteca", "#library"), BOARDS("Painéis", "#boards")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,14 +123,14 @@ private enum class Page(val title: String, val icon: ImageVector) {
                         if (locked) Text(selected?.name.orEmpty() + " · " + output, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (locked) TextButton(onClick = vm::toggleLock) { Text("Sair") }
-                    else if (settings) IconButton(onClick = { settings = false }) { Icon(Icons.Default.Close, "Fechar ajustes") }
+                    else if (settings) IconButton(onClick = { settings = false }) { Icon(Icons.Rounded.Close, "Fechar ajustes") }
                     else {
-                        if (page != Page.BOARDS) IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Pesquisar") }
-                        IconButton(onClick = { settings = true }) { Icon(Icons.Default.Settings, "Ajustes") }
+                        if (page != Page.BOARDS) IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { FlatSoundIcon("#search", LocalContentColor.current, Modifier.size(24.dp), "Pesquisar") }
+                        IconButton(onClick = { settings = true }) { FlatSoundIcon("#settings", LocalContentColor.current, Modifier.size(24.dp), "Ajustes") }
                     }
                 }
                 if (!locked && !settings && searching) OutlinedTextField(query, { query = it }, placeholder = { Text("Pesquisar sons") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { IconButton(onClick = { query = ""; searching = false }) { Icon(Icons.Default.Close, "Limpar pesquisa") } },
+                    leadingIcon = { FlatSoundIcon("#search", LocalContentColor.current, Modifier.size(24.dp)) }, trailingIcon = { IconButton(onClick = { query = ""; searching = false }) { Icon(Icons.Rounded.Close, "Limpar pesquisa") } },
                     singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
                 if (download.running) {
                     TextButton(onClick = { downloadDialog = true }) { Text("Download em andamento · ${download.index}/${download.total}") }
@@ -144,7 +143,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(bottom = 4.dp)) {
                 PlaybackBar(pads, playing, master, vm, locked, onMixer = { mixer = true })
                 if (!locked && !settings) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0,0,0,0)) {
-                    Page.entries.forEach { item -> NavigationBarItem(selected = page == item, onClick = { navigate(item) }, icon = { Icon(item.icon, null) }, label = { Text(item.title) }) }
+                    Page.entries.forEach { item -> NavigationBarItem(selected = page == item, onClick = { navigate(item) }, icon = { FlatSoundIcon(item.icon, LocalContentColor.current, Modifier.size(24.dp)) }, label = { Text(item.title) }) }
                 }
             }
         }
@@ -158,18 +157,18 @@ private enum class Page(val title: String, val icon: ImageVector) {
                     if (!locked) {
                         Surface(onClick = { chooseBoard = true }, enabled = !busy, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.List, null, tint = MaterialTheme.colorScheme.primary)
+                                FlatSoundIcon("#boards", MaterialTheme.colorScheme.primary, Modifier.size(24.dp))
                                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                     Text(selected?.name ?: "Minha mesa", fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${pads.size} sons", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Icon(Icons.Default.KeyboardArrowDown, "Escolher painel")
+                                Icon(Icons.Rounded.KeyboardArrowDown, "Escolher painel")
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(onClick = importFiles, enabled = selected != null && !busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Importar") }
+                            Button(onClick = importFiles, enabled = selected != null && !busy, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("Importar") }
                             OutlinedButton(onClick = { arranging = !arranging; searching = false; query = "" }, enabled = pads.isNotEmpty()) { Text(if (arranging) "Concluir" else "Organizar") }
-                            IconButton(onClick = { arranging = false; searching = false; query = ""; vm.toggleLock() }, enabled = !busy) { Icon(Icons.Default.Check, "Modo apresentação") }
+                            IconButton(onClick = { arranging = false; searching = false; query = ""; vm.toggleLock() }, enabled = !busy) { Icon(Icons.Rounded.Check, "Modo apresentação") }
                         }
                         if (arranging) Text("Segure e arraste a alça para mover. Use o menu do botão para ajuste fino.", Modifier.padding(horizontal = 20.dp, vertical = 5.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -198,20 +197,20 @@ private enum class Page(val title: String, val icon: ImageVector) {
             page == Page.LIBRARY -> {
                 val filtered = assets.filter { query.isBlank() || it.name.contains(query, true) }
                 Column(content.padding(horizontal = 20.dp)) {
-                    Button(onClick = importFiles, enabled = selected != null && !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Importar áudios") }
+                    Button(onClick = importFiles, enabled = selected != null && !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Importar áudios") }
                     Text("Adicionar à mesa: ${selected?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
                     if (filtered.isEmpty()) EmptyMessage("Nenhum áudio", "Os arquivos importados aparecerão aqui.", Modifier.weight(1f))
                     else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(filtered, key = { it.id }) { asset ->
                             Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                         Text(asset.name, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                                         Text("${shortTime(asset.durationMs)} · ${String.format(Locale("pt","BR"), "%.1f", asset.sizeBytes / 1048576.0)} MB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    IconButton(onClick = { vm.addExisting(asset) }, enabled = selected != null && !busy) { Icon(Icons.Default.Add, "Adicionar à mesa") }
-                                    IconButton(onClick = { deleteAsset = asset }, enabled = !busy) { Icon(Icons.Default.Delete, "Excluir arquivo") }
+                                    IconButton(onClick = { vm.addExisting(asset) }, enabled = selected != null && !busy) { Icon(Icons.Rounded.Add, "Adicionar à mesa") }
+                                    IconButton(onClick = { deleteAsset = asset }, enabled = !busy) { Icon(Icons.Rounded.Delete, "Excluir arquivo") }
                                 }
                             }
                         }
@@ -219,15 +218,15 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 }
             }
             else -> Column(content.padding(horizontal = 20.dp)) {
-                Button(onClick = { renameBoard = null; boardDialog = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Novo painel") }
+                Button(onClick = { renameBoard = null; boardDialog = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Novo painel") }
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(boards, key = { it.id }) { board ->
                         Surface(onClick = { vm.select(board.id); navigate(Page.MESA) }, enabled = !busy, color = if (active == board.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.List, null)
+                                FlatSoundIcon("#boards", LocalContentColor.current, Modifier.size(24.dp))
                                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(board.name, fontWeight = FontWeight.Medium); if (active == board.id) Text("Painel atual", style = MaterialTheme.typography.labelSmall) }
-                                IconButton(onClick = { renameBoard = board; boardDialog = true }, enabled = !busy) { Icon(Icons.Default.Edit, "Renomear painel") }
-                                IconButton(onClick = { deleteBoard = board }, enabled = !busy) { Icon(Icons.Default.Delete, "Excluir painel") }
+                                IconButton(onClick = { renameBoard = board; boardDialog = true }, enabled = !busy) { Icon(Icons.Rounded.Edit, "Renomear painel") }
+                                IconButton(onClick = { deleteBoard = board }, enabled = !busy) { Icon(Icons.Rounded.Delete, "Excluir painel") }
                             }
                         }
                     }
@@ -239,12 +238,12 @@ private enum class Page(val title: String, val icon: ImageVector) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Text("Adicionar áudio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
             ListItem(headlineContent = { Text("Do dispositivo") }, supportingContent = { Text("MP3, WAV, M4A, FLAC e outros") },
-                leadingContent = { Icon(Icons.Default.List, null) }, modifier = Modifier.clickable {
+                leadingContent = { Icon(Icons.Rounded.List, null) }, modifier = Modifier.clickable {
                     importSheet = false
                     picker.launch(arrayOf("audio/*"))
                 })
             ListItem(headlineContent = { Text("Por link do YouTube") }, supportingContent = { Text("Baixar e converter conteúdo autorizado") },
-                leadingContent = { Icon(Icons.Default.PlayArrow, null) }, modifier = Modifier.clickable {
+                leadingContent = { Icon(Icons.Rounded.PlayArrow, null) }, modifier = Modifier.clickable {
                     importSheet = false
                     downloadDialog = true
                 })
@@ -266,7 +265,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
     if (chooseBoard) ModalBottomSheet(onDismissRequest = { chooseBoard = false }) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Text("Escolher painel", style = MaterialTheme.typography.titleLarge)
-            boards.forEach { board -> ListItem(headlineContent = { Text(board.name) }, leadingContent = { Icon(Icons.Default.List, null) }, trailingContent = { if (active == board.id) Icon(Icons.Default.Check, "Selecionado") }, modifier = Modifier.clickable { vm.select(board.id); chooseBoard = false }) }
+            boards.forEach { board -> ListItem(headlineContent = { Text(board.name) }, leadingContent = { FlatSoundIcon("#boards", LocalContentColor.current, Modifier.size(24.dp)) }, trailingContent = { if (active == board.id) Icon(Icons.Rounded.Check, "Selecionado") }, modifier = Modifier.clickable { vm.select(board.id); chooseBoard = false }) }
             TextButton(onClick = { chooseBoard = false; renameBoard = null; boardDialog = true }) { Text("Criar painel") }
         }
     }
@@ -274,11 +273,11 @@ private enum class Page(val title: String, val icon: ImageVector) {
         ModalBottomSheet(onDismissRequest = { contextPad = null }) {
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                 Text(item.pad.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
-                ListItem(headlineContent = { Text("Editar áudio") }, leadingContent = { Icon(Icons.Default.Edit, null) }, modifier = Modifier.clickable { editId = item.pad.id; contextPad = null })
-                ListItem(headlineContent = { Text("Duplicar botão") }, leadingContent = { Icon(Icons.Default.Add, null) }, modifier = Modifier.clickable { vm.duplicate(item.pad); contextPad = null })
-                ListItem(headlineContent = { Text("Mover para trás") }, leadingContent = { Icon(Icons.Default.KeyboardArrowUp, null) }, modifier = Modifier.clickable { vm.move(item.pad.id, -1); contextPad = null })
-                ListItem(headlineContent = { Text("Mover para frente") }, leadingContent = { Icon(Icons.Default.KeyboardArrowDown, null) }, modifier = Modifier.clickable { vm.move(item.pad.id, 1); contextPad = null })
-                ListItem(headlineContent = { Text("Excluir botão", color = MaterialTheme.colorScheme.error) }, leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { contextPad = null; deletePad(item.pad) })
+                ListItem(headlineContent = { Text("Editar áudio") }, leadingContent = { Icon(Icons.Rounded.Edit, null) }, modifier = Modifier.clickable { editId = item.pad.id; contextPad = null })
+                ListItem(headlineContent = { Text("Duplicar botão") }, leadingContent = { Icon(Icons.Rounded.Add, null) }, modifier = Modifier.clickable { vm.duplicate(item.pad); contextPad = null })
+                ListItem(headlineContent = { Text("Mover para trás") }, leadingContent = { Icon(Icons.Rounded.KeyboardArrowUp, null) }, modifier = Modifier.clickable { vm.move(item.pad.id, -1); contextPad = null })
+                ListItem(headlineContent = { Text("Mover para frente") }, leadingContent = { Icon(Icons.Rounded.KeyboardArrowDown, null) }, modifier = Modifier.clickable { vm.move(item.pad.id, 1); contextPad = null })
+                ListItem(headlineContent = { Text("Excluir botão", color = MaterialTheme.colorScheme.error) }, leadingContent = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { contextPad = null; deletePad(item.pad) })
             }
         }
     }
@@ -300,7 +299,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(pad?.name ?: "Áudio", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     TextButton(onClick = { vm.engine.pauseOrResume(id) }) { Text(if (state.paused) "Retomar" else "Pausar") }
-                    IconButton(onClick = { vm.engine.stop(id) }) { Icon(Icons.Default.Close, "Parar áudio") }
+                    IconButton(onClick = { vm.engine.stop(id) }) { Icon(Icons.Rounded.Close, "Parar áudio") }
                 }
                 Slider(value = state.volume, onValueChange = { vm.engine.setChannelVolume(id, it) })
                 HorizontalDivider()
@@ -313,7 +312,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
 @Composable private fun EmptyMessage(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Default.PlayArrow, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -328,30 +327,48 @@ private enum class Page(val title: String, val icon: ImageVector) {
     val tileColor by animateColorAsState(if (playing != null) palette.primaryContainer else palette.surfaceContainer, animationSpec = tween(140), label = "padColor")
     val currentMove by rememberUpdatedState(onMove)
     Surface(shape = MaterialTheme.shapes.large, color = tileColor,
-        border = BorderStroke(if (playing != null) 2.dp else 1.dp, if (playing != null) palette.primary else palette.outlineVariant.copy(alpha = .55f)),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).combinedClickable(onClick = onPlay, onLongClick = if (locked) null else onMenu)) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    if (playing != null && !playing.paused) Icon(Icons.Default.Close, "Parar", tint = palette.primary)
-                    else if (pad.emoji.startsWith("@")) FlatSoundIcon(pad.emoji, tint)
-                    else if (pad.emoji != "♪" && pad.emoji.isNotBlank()) Text(pad.emoji)
-                    else FlatSoundIcon(if (pad.overlay) "@hit" else "@music", palette.primary)
+        border = if (playing != null) BorderStroke(2.dp, palette.primary) else null,
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onPlay, onLongClick = if (locked) null else onMenu)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // All tiles reserve the same header, two text lines, duration and
+            // progress slot. Narrow 4-column layouts use a compact header.
+            val compact = maxWidth < 100.dp
+            val inset = if (compact) 6.dp else 8.dp
+            Column(Modifier.fillMaxWidth().padding(inset), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SoundIconBadge(
+                        if (playing != null && !playing.paused) palette.primary else tint,
+                        Modifier.size(if (compact) 34.dp else 40.dp)
+                    ) { foreground ->
+                        if (playing != null && !playing.paused) Icon(Icons.Rounded.Close, "Parar", modifier = Modifier.size(28.dp), tint = foreground)
+                        else if (pad.emoji.startsWith("@")) FlatSoundIcon(pad.emoji, foreground)
+                        else if (pad.emoji != "♪" && pad.emoji.isNotBlank()) Text(pad.emoji, maxLines = 1, overflow = TextOverflow.Clip)
+                        else FlatSoundIcon(if (pad.overlay) "@hit" else "@music", foreground)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val actionWidth = if (compact) 24.dp else 44.dp
+                    if (!locked && arranging) {
+                        Box(Modifier.width(actionWidth).fillMaxHeight().pointerInput(pad.id) {
+                            var dx = 0f; var dy = 0f
+                            detectDragGesturesAfterLongPress(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = {
+                                val d = if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) dy else dx
+                                if (kotlin.math.abs(d) > 20.dp.toPx()) currentMove(if (d > 0) 1 else -1)
+                            }) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
+                        }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Menu, "Alça de reorganização", Modifier.size(20.dp)) }
+                    } else if (!locked) IconButton(onClick = onMenu, modifier = Modifier.width(actionWidth).fillMaxHeight()) {
+                        Icon(Icons.Rounded.MoreVert, "Opções do botão", modifier = Modifier.size(20.dp))
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                if (!locked && arranging) {
-                    Box(Modifier.size(48.dp).pointerInput(pad.id) {
-                        var dx = 0f; var dy = 0f
-                        detectDragGesturesAfterLongPress(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = {
-                            val d = if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) dy else dx
-                            if (kotlin.math.abs(d) > 20.dp.toPx()) currentMove(if (d > 0) 1 else -1)
-                        }) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
-                    }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Alça de reorganização") }
-                } else if (!locked) IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, "Opções do botão", modifier = Modifier.size(18.dp)) }
+                Text(pad.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val duration = pad.endMs - pad.startMs
+                val durationLabel = if (duration in 1L..999L) String.format(Locale("pt","BR"), "%.1f s", duration / 1000.0) else shortTime(duration)
+                Text(when { playing == null -> durationLabel; playing.loading -> "Carregando…"; playing.paused -> "Pausado"; else -> shortTime(playing.positionMs) + " / " + shortTime(playing.durationMs) },
+                    style = MaterialTheme.typography.labelSmall, color = palette.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.fillMaxWidth().height(4.dp)) {
+                    if (playing != null) LinearProgressIndicator(progress = { (playing.positionMs.toFloat() / playing.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                }
             }
-            Text(pad.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(when { playing == null -> shortTime(pad.endMs - pad.startMs); playing.loading -> "Carregando…"; playing.paused -> "Pausado"; else -> shortTime(playing.positionMs) + " / " + shortTime(playing.durationMs) }, style = MaterialTheme.typography.labelSmall, color = palette.onSurfaceVariant)
-            if (playing != null) LinearProgressIndicator(progress = { (playing.positionMs.toFloat() / playing.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -369,7 +386,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
                             Text(if (state.paused) "Pausado" else if (state.loading) "Carregando…" else "Reproduzindo · ${playing.size} ativo(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { vm.engine.pauseOrResume(current.pad.id) }) { Text(if (state.paused) "Retomar" else "Pausar") }
-                        IconButton(onClick = { vm.engine.stop(current.pad.id) }) { Icon(Icons.Default.Close, "Parar áudio") }
+                        IconButton(onClick = { vm.engine.stop(current.pad.id) }) { Icon(Icons.Rounded.Close, "Parar áudio") }
                     }
                     LinearProgressIndicator(progress = { (state.positionMs.toFloat()/state.durationMs.coerceAtLeast(1)).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
                 }
@@ -377,7 +394,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${(master*100).toInt()}%", style = MaterialTheme.typography.labelMedium)
                 Slider(master, vm::setMaster, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                if (playing.isNotEmpty() && !locked) IconButton(onClick = onMixer) { Icon(Icons.Default.Settings, "Mixer") }
+                if (playing.isNotEmpty() && !locked) IconButton(onClick = onMixer) { FlatSoundIcon("#settings", LocalContentColor.current, Modifier.size(24.dp), "Mixer") }
                 FilledTonalButton(onClick = vm.engine::stopAll, colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("■ Parar") }
             }
         }
@@ -424,6 +441,6 @@ private enum class Page(val title: String, val icon: ImageVector) {
         }
         TextButton(onClick = { update(UiPreferences()); advanced = false }, modifier = Modifier.fillMaxWidth()) { Text("Restaurar preferências padrão") }
         }
-        Text("Mesa de Som · 0.3.6", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Mesa de Som · 0.3.8", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -8,3 +8,7 @@ O código próprio permanece sob MIT. O binário combinado contém componentes d
 - Python: https://docs.python.org/3/license.html — PSF e avisos de terceiros.
 
 Não há garantia de funcionamento com todos os vídeos. O importador aceita somente URLs HTTPS canônicas do YouTube e não solicita cookies, credenciais nem acesso a conteúdo restrito. Use somente material autorizado.
+
+## Efeitos sonoros integrados (0.3.7)
+
+Os 18 efeitos de terceiros são disponibilizados sob CC0 1.0. Confira os autores, URLs individuais, alterações e hashes em [STARTER_EFFECTS.md](STARTER_EFFECTS.md). A licença MIT do código não substitui as licenças dos ativos.

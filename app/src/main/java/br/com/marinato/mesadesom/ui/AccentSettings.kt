@@ -6,7 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +53,7 @@ internal fun AccentSettings(prefs: UiPreferences, update: (UiPreferences) -> Uni
                             .semantics { contentDescription = name + if (selected) ", selecionada" else "" },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (selected) Icon(Icons.Default.Check, null, tint = readableOn(color))
+                        if (selected) Icon(Icons.Rounded.Check, null, tint = readableOn(color))
                     }
                 }
             }
